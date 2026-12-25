@@ -37,12 +37,12 @@ const keysOfGroup = (context: Context, group: ModeGroup): string[] => {
     .map((track) => track.key);
 };
 
-/** Sets a mode in one column, or (SET ALL) in every column that has that mode. */
+/** Sets a mode in one column, for the picked tracks or all; SET ALL (no column) sets every track, picked or not. */
 export const applyMode = (context: Context, mode: Mode, only?: ModeGroup): void => {
   const modeKey = modeKeys.find((candidate) => candidate.mode === mode)!;
   for (const group of only ? [only] : modeGroups) {
     if (!modeKey.groups.includes(group)) continue;
-    if (context.selection.keys.size === 0) context.player.setMode('all', group, mode);
+    if (!only || context.selection.keys.size === 0) context.player.setMode('all', group, mode);
     else {
       const keys = keysOfGroup(context, group);
       if (keys.length) context.player.setMode(keys, group, mode);
@@ -132,7 +132,7 @@ export const modesPanel: Panel = {
 
     const setAll = element('div', 'au-row au-set-all');
     const setAllLegend = element('span', 'au-legend', 'SET ALL');
-    setAllLegend.title = 'Sets every column that has the mode';
+    setAllLegend.title = 'Sets every track, in every column that has the mode';
     setAll.append(setAllLegend);
     const setAllKeys = modeKeys.map((modeKey) => ({
       modeKey,

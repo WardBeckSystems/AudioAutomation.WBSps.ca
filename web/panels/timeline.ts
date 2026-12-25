@@ -424,6 +424,17 @@ function mount(host: HTMLElement, context: Context): () => void {
         }
       }
     }
+    /* A safe track is never played back; its lane says so across its whole width. */
+    if (player.safes.has(track.key)) {
+      paint.save();
+      paint.globalAlpha = 0.6;
+      paint.fillStyle = '#f59e0b';
+      paint.fillRect(0, laneTop, width, ROW_HEIGHT);
+      paint.globalAlpha = 1;
+      paint.fillStyle = '#111';
+      paint.fillText('SAFE · NOT PLAYED BACK', 8, laneTop + ROW_HEIGHT / 2);
+      paint.restore();
+    }
     /* Points to take hold of, when they stand far enough apart. */
     if (track.kind !== 'note' && after - from < width / 8) {
       const range = laneRange(track);

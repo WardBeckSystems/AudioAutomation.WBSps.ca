@@ -165,3 +165,6 @@ input.au-screen[aria-invalid="true"], .au-edl-input[aria-invalid="true"] { color
   #automation > .au-event-list { height: 60vh; contain: none; }
   .au-body { flex-basis: auto; }
 }
+
+/* safe is a block, not a live lamp: amber, never the green of a key that is on */
+.au-panel .wbs-key.au-safe[aria-pressed="true"], .au-timeline-head .wbs-key[aria-pressed="true"] { background: #f59e0b; color: #111; text-shadow: none; box-shadow: none; }

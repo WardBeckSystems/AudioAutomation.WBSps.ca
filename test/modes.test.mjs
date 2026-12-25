@@ -23,7 +23,7 @@ const context = {
     returnSeconds: 1, talkArmed: false, safes: new Set(),
     mode: (key) => modes.get(key) ?? 'read',
     writing: (key) => modes.get(key) === 'write',
-    setMode: (keys, group, mode) => { calls.push([keys, group, mode]); if (keys !== 'all') keys.forEach((key) => modes.set(key, mode)); },
+    setMode: (keys, group, mode) => { calls.push([keys, group, mode]); (keys === 'all' ? tracks.map((track) => track.key) : keys).forEach((key) => modes.set(key, mode)); },
     subscribe: () => () => {}
   },
   selection: { keys: new Set(), from: 0, to: 0 },
@@ -33,8 +33,10 @@ const context = {
 applyMode(context, 'trim-touch');
 assert.deepEqual(calls.splice(0), [['all', 'large-fader', 'trim-touch']]);
 context.selection.keys = new Set([tracks[0].key, tracks[1].key]);
+applyMode(context, 'write', 'large-fader');
+assert.deepEqual(calls.splice(0), [[[tracks[0].key], 'large-fader', 'write']]);
 applyMode(context, 'write');
-assert.deepEqual(calls.splice(0), [[[tracks[0].key], 'large-fader', 'write'], [[tracks[1].key], 'large-cut', 'write']]);
+assert.ok(calls.splice(0).every(([keys]) => keys === 'all'), 'SET ALL sets every track, picked or not');
 
 toggleSafes(context);
 assert.equal(allSelectedSafe(context), true);
