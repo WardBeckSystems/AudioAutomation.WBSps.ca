@@ -2,8 +2,8 @@
 /* The full window automation editor: no page scroll; the transport across the top, the timeline large in the middle,
    AUTOMATION and EDIT on the left, the EDL (edit decision list) and TAKES on the right. The colours are the look's own
    tokens: --wbs-plate (face), --wbs-ink (lettering), --wbs-legend (silkscreen), --wbs-edge. */
-html:has(#automation) { font-size: clamp(16px, 0.4vw + 8.3px, 23px); }
-body:has(#automation) { background: var(--wbs-bay-bg, #0c0d0f); }
+html#automationPage { font-size: clamp(16px, 0.4vw + 8.3px, 23px); }
+html#automationPage body { background: var(--wbs-bay-bg, #0c0d0f); }
 
 #automation {
   --wbs-key: 1.5rem;
@@ -167,7 +167,7 @@ body.theme-wireframe .au-timeline .au-body {
 
 /* Narrower: one column, and the page scrolls. */
 @media (max-width: 1199px) {
-  html:has(#automation), body:has(#automation) { overflow: auto; height: auto; }
+  html#automationPage, html#automationPage body { overflow: auto; height: auto; }
   #automation {
     height: auto; overflow: visible; grid-template-columns: minmax(0, 1fr); grid-template-rows: none;
     grid-template-areas: "transport" "timeline" "modes" "event-list" "edit" "takes";

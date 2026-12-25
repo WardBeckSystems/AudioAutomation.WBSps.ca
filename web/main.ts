@@ -23,6 +23,8 @@ import { eventListPanel } from './panels/event-list';
 import { editPanel } from './panels/edit';
 import { takesPanel } from './panels/takes';
 
+/* the page's own rules in automation.css hang from this name, not from :has(), which restyles a whole page (#76) */
+document.documentElement.id = 'automationPage';
 followLook();
 const tap = tapBase();
 const store = createStore();
