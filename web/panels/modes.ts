@@ -3,18 +3,16 @@
 import { modeGroupOf } from '../model.ts';
 import type { Context, Mode, ModeGroup, Panel } from '../model';
 
-export const modeGroups: readonly ModeGroup[] = ['large-fader', 'large-cut', 'small-fader', 'small-cut', 'soft-switch'];
+export const modeGroups: readonly ModeGroup[] = ['fader', 'cut', 'soft-switch'];
 
 const groupLettering: Record<ModeGroup, [string, string]> = {
-  'large-fader': ['LG FDR', 'Large faders: the channel faders'],
-  'large-cut': ['LF CUT', 'Large fader cuts: the channel mutes'],
-  'small-fader': ['SM FDR', 'Small faders: send and monitor levels'],
-  'small-cut': ['SF CUT', 'Small fader cuts: send and monitor mutes'],
+  'fader': ['FADERS', 'Faders and levels: channel, send and monitor'],
+  'cut': ['CUTS', 'Cuts: channel, send and monitor mutes'],
   'soft-switch': ['SOFT SW', 'Soft switches: equalizer in, dynamics in, routes and the other keys']
 };
 
 interface ModeKey { mode: Mode; lettering: string; explanation: string; groups: readonly ModeGroup[] }
-const faders: readonly ModeGroup[] = ['large-fader', 'small-fader'];
+const faders: readonly ModeGroup[] = ['fader'];
 
 /** The table of issue 348: which columns have which mode. */
 export const modeKeys: readonly ModeKey[] = [
@@ -22,11 +20,11 @@ export const modeKeys: readonly ModeKey[] = [
   { mode: 'write', lettering: 'WRITE', explanation: 'Replaces the recording from where playback starts, touched or not', groups: modeGroups },
   { mode: 'read', lettering: 'READ', explanation: 'The control follows the recording; nothing is recorded', groups: modeGroups },
   { mode: 'latch', lettering: 'LATCH', explanation: 'Records from the first touch until stop', groups: modeGroups },
-  { mode: 'touch', lettering: 'TOUCH', explanation: 'Records while held, then returns to the recording', groups: ['large-fader', 'large-cut', 'small-cut'] },
+  { mode: 'touch', lettering: 'TOUCH', explanation: 'Records while held, then returns to the recording', groups: ['fader', 'cut'] },
   { mode: 'trim-write', lettering: 'T.WR', explanation: 'Trim write: writes the fader as an offset all the time', groups: faders },
   { mode: 'trim-read', lettering: 'T.RD', explanation: 'Trim read: plays the recording plus the trim offset', groups: faders },
   { mode: 'trim-latch', lettering: 'T.LT', explanation: 'Trim latch: writes the offset from the first touch until stop', groups: faders },
-  { mode: 'trim-touch', lettering: 'T.TC', explanation: 'Trim touch: writes the offset while held', groups: ['large-fader'] }
+  { mode: 'trim-touch', lettering: 'T.TC', explanation: 'Trim touch: writes the offset while held', groups: faders }
 ];
 
 /** The tracks the keys of a column act on: the selected ones, or all when none is selected. */

@@ -108,7 +108,7 @@ const recordedTake = (world) => {
   recordedTake(world);
   const { player, clock, store } = world;
   clock.locate(1);
-  player.setMode('all', 'large-fader', 'latch');
+  player.setMode('all', 'fader', 'latch');
   player.recording = true;
   player.incoming(move(-1, -10));
   clock.to(7);
@@ -151,7 +151,7 @@ const recordedTake = (world) => {
   assert.ok(Math.abs(applied.at(-1)[1] - -3) < 0.01, `half way back: ${applied.at(-1)[1]}`);
   clock.to(5.2);
   assert.equal(applied.at(-1)[1], -6);
-  player.setMode('all', 'large-fader', 'write');
+  player.setMode('all', 'fader', 'write');
   player.halt();
   assert.equal(player.mode(fader), 'touch');
   player.setMode('all', 'every', 'write');
@@ -164,7 +164,7 @@ const recordedTake = (world) => {
   player.returnSeconds = 2;
   assert.equal(told, 3);
   player.incoming(move(-5, -9, 'aux1'));
-  assert.equal(player.mode('console/CH001/aux1'), 'read', 'a later small fader has no TOUCH to fall back to');
+  assert.equal(player.mode('console/CH001/aux1'), 'read', 'a soft switch has no TOUCH to fall back to');
 }
 
 // Safes are never moved; talk keys only when armed.
@@ -196,7 +196,7 @@ const trimPass = (tick, offsetType) => {
   const { player, clock, store, applied } = world;
   player.offsetType = offsetType;
   clock.locate(1);
-  player.setMode('all', 'large-fader', 'trim-latch');
+  player.setMode('all', 'fader', 'trim-latch');
   player.recording = true;
   clock.to(3, tick);
   player.incoming(move(-3, -6));
@@ -222,7 +222,7 @@ assert.deepEqual(trimPass(0.1, 'relative').written, fine.written);
   const { player, clock, store } = world;
   player.offsetType = 'relative';
   clock.locate(1);
-  player.setMode('all', 'large-fader', 'trim-touch');
+  player.setMode('all', 'fader', 'trim-touch');
   player.recording = true;
   clock.to(3);
   player.incoming(move(-3, -6));
@@ -239,7 +239,7 @@ assert.deepEqual(trimPass(0.1, 'relative').written, fine.written);
   const { player, clock, store, applied } = world;
   const kept = points(store);
   clock.locate(3);
-  player.setMode('all', 'large-fader', 'trim-read');
+  player.setMode('all', 'fader', 'trim-read');
   player.run();
   player.incoming(move(-4, -6));
   clock.to(7, 0.05);

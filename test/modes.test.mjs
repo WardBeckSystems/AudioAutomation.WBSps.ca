@@ -7,8 +7,6 @@ const column = (group) => modeKeys.filter((modeKey) => modeKey.groups.includes(g
 assert.deepEqual(modeGroups.map(column), [
   'OFF WRITE READ LATCH TOUCH T.WR T.RD T.LT T.TC',
   'OFF WRITE READ LATCH TOUCH',
-  'OFF WRITE READ LATCH T.WR T.RD T.LT',
-  'OFF WRITE READ LATCH TOUCH',
   'OFF WRITE READ LATCH'
 ]);
 
@@ -31,10 +29,10 @@ const context = {
 };
 
 applyMode(context, 'trim-touch');
-assert.deepEqual(calls.splice(0), [['all', 'large-fader', 'trim-touch']]);
+assert.deepEqual(calls.splice(0), [['all', 'fader', 'trim-touch']]);
 context.selection.keys = new Set([tracks[0].key, tracks[1].key]);
-applyMode(context, 'write', 'large-fader');
-assert.deepEqual(calls.splice(0), [[[tracks[0].key], 'large-fader', 'write']]);
+applyMode(context, 'write', 'fader');
+assert.deepEqual(calls.splice(0), [[[tracks[0].key], 'fader', 'write']]);
 applyMode(context, 'write');
 assert.ok(calls.splice(0).every(([keys]) => keys === 'all'), 'SET ALL sets every track, picked or not');
 

@@ -126,12 +126,11 @@ export interface Clock {
 
 export type Mode = 'off' | 'read' | 'write' | 'latch' | 'touch' | 'trim-read' | 'trim-write' | 'trim-latch' | 'trim-touch';
 /** The kinds a mode is set for, each on its own. */
-export type ModeGroup = 'large-fader' | 'large-cut' | 'small-fader' | 'small-cut' | 'soft-switch';
+export type ModeGroup = 'fader' | 'cut' | 'soft-switch';
 export const modeGroupOf = (track: Pick<Track, 'kind' | 'address'>): ModeGroup => {
-  const small = /^(aux|send|monitor)/.test(track.address.control);
-  // a fader or a level; other knobs (pan, gain of an equaliser band) go with the soft switches
-  if (track.kind === 'level' && /(^|\.)(fader|level|level_db)$/.test(track.address.control)) return small ? 'small-fader' : 'large-fader';
-  if (/(^|\.)(mute|cut)$/.test(track.address.control)) return small ? 'small-cut' : 'large-cut';
+  // a fader or a level (a send or monitor level too); other knobs (pan, gain of an equaliser band) go with the soft switches
+  if (track.kind === 'level' && /(^|\.)(fader|level|level_db)$/.test(track.address.control)) return 'fader';
+  if (/(^|\.)(mute|cut)$/.test(track.address.control)) return 'cut';
   return 'soft-switch';
 };
 

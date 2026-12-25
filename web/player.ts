@@ -7,7 +7,7 @@
  *   move has its own time. While it is on, a change that arrives with the clock stopped starts the clock first.
  * - A change from a person means the control is touched until QUIET_SECONDS of quiet (or until `touch(key, false)`
  *   when the touch was given by hand).
- * - Until a mode is set, a group is in TOUCH, or in LATCH where it has no TOUCH (small fader, soft switch). WRITE goes
+ * - Until a mode is set, a group is in TOUCH, or in LATCH where it has no TOUCH (soft switch). WRITE goes
  *   back to TOUCH at the end of a pass, or to READ for the groups without TOUCH.
  * - A track started in the open pass has no earlier recording: a released control stays where the hand left it.
  * - A release is written at the time of the release; the return time is only how the control travels there.
@@ -29,8 +29,8 @@ const ECHO_SECONDS = 2;
 const LOCATE_SECONDS = 2;
 /** Points of one touch that are no further apart than this are joined by a straight line in playback. */
 const GLIDE_SECONDS = 0.5;
-const EVERY_GROUP: readonly ModeGroup[] = ['large-fader', 'large-cut', 'small-fader', 'small-cut', 'soft-switch'];
-const hasTouch = (group: ModeGroup): boolean => group !== 'small-fader' && group !== 'soft-switch';
+const EVERY_GROUP: readonly ModeGroup[] = ['fader', 'cut', 'soft-switch'];
+const hasTouch = (group: ModeGroup): boolean => group !== 'soft-switch';
 
 /** One control that is being written in the open pass. */
 interface Writer { upTo: number; gesture: number }
@@ -88,7 +88,7 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
     const found = description(key);
     return found && modeGroupOf(found);
   };
-  const mode = (key: string): Mode => chosen.get(key) ?? defaults.get(groupOf(key) ?? 'large-fader')!;
+  const mode = (key: string): Mode => chosen.get(key) ?? defaults.get(groupOf(key) ?? 'fader')!;
   /** The mode without the word trim. */
   const action = (key: string): string => mode(key).replace('trim-', '');
   /** A track that the open pass started: there is no earlier recording of it. */
@@ -296,7 +296,7 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
   const writeFallsBack = (): void => {
     for (const [group, value] of defaults) if (value === 'write') defaults.set(group, hasTouch(group) ? 'touch' : 'read');
     for (const [key, value] of chosen) {
-      if (value === 'write') chosen.set(key, hasTouch(groupOf(key) ?? 'large-fader') ? 'touch' : 'read');
+      if (value === 'write') chosen.set(key, hasTouch(groupOf(key) ?? 'fader') ? 'touch' : 'read');
     }
   };
 

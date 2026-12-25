@@ -87,7 +87,7 @@ input.au-screen[aria-invalid="true"], .au-edl-input[aria-invalid="true"] { color
 
 /* ── automation modes ── */
 .au-target.dm-name, .au-modes .au-body > .au-target { width: calc(100% - 6px); }
-.au-mode-columns { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; flex: none; }
+.au-mode-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; flex: none; }
 .au-mode-column { display: flex; flex-direction: column; gap: 5px; min-width: 0; text-align: center; }
 .au-panel .au-mode-column .wbs-key, .au-mode-gap { width: 100%; min-width: 0; height: var(--wbs-key); flex: none; }
 .au-panel .au-mode-column .wbs-key { padding: 0 1px; }
