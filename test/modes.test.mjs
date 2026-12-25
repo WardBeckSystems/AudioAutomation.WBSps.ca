@@ -59,7 +59,7 @@ const all = (node) => [node, ...node.children.flatMap(all)];
 const host = make();
 const stop = modesPanel.mount(host, context);
 const found = (name) => all(host).filter((node) => node.className.split(' ').includes(name));
-assert.equal(found('au-lamp').length, 2);
+assert.equal(found('au-lamp').length, 3);
 const talk = found('au-talk')[0];
 talk.click();
 assert.equal(context.player.talkArmed, true);
