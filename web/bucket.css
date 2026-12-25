@@ -1,0 +1,4 @@
+/*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
+.au-bucket { display: flex; flex-direction: column; gap: 4px; height: clamp(520px, 62vh, 1100px); padding: 4px; }
+.au-pop { align-self: flex-end; flex-shrink: 0; padding: 2px 12px; }
+.au-frame { flex: 1; width: 100%; min-height: 0; border: 0; }
