@@ -5,6 +5,8 @@
  * is read from the theme's CSS (Cascading Style Sheets) variables each time the lanes are painted.
  */
 import type { AutomationEvent, Context, ControlKind, Panel, Track, Value } from '../model';
+import { clearRange, copyClip, pasteClip, type Clip } from '../edit.ts';
+import { familyOf, inChannelOrder, type Family } from '../order.ts';
 
 /* ── arithmetic, without a page ─────────────────────────────────────────────────────────────────────────────────── */
 
@@ -131,6 +133,7 @@ const DRAW_SPACING = 0.02;
 type Gesture =
   | { type: 'range'; time: number; row: number; moved: boolean; add: boolean }
   | { type: 'draw'; key: string; kind: ControlKind; row: number; points: Point[]; to: number; flipped: boolean }
+  | { type: 'block'; time: number; row: number; later: number; down: number; moved: boolean; copy: boolean }
   | { type: 'point'; key: string; row: number; number: number; time: number; value: Value; moved: boolean };
 
 function element<Name extends keyof HTMLElementTagNameMap>(name: Name, className: string, style = ''): HTMLElementTagNameMap[Name] {
@@ -164,7 +167,7 @@ function painterOf(canvas: HTMLCanvasElement, width: number, height: number): Ca
   return paint;
 }
 
-interface Colours { ink: string; line: string; curve: string; block: string; note: string; head: string; marker: string; select: string; write: string; font: string }
+interface Colours { ink: string; line: string; curve: string; block: string; note: string; head: string; marker: string; select: string; write: string; font: string; family: Record<Family, string> }
 
 /** The theme's colours now. An --au- variable wins, then the theme's own; the ink of the text is the last resort. */
 function coloursOf(from: Element): Colours {
@@ -178,6 +181,8 @@ function coloursOf(from: Element): Colours {
   };
   return {
     ink: style.color,
+    family: Object.fromEntries((['fader', 'key', 'pan', 'eq', 'dynamics', 'send', 'note', 'other'] as const)
+      .map((family) => [family, first(`--au-kind-${family}`)])) as Record<Family, string>,
     line: first('--au-line', '--wbs-edge', '--border-subtle'),
     curve: first('--au-curve', '--tone-accent', '--accent-green'),
     block: first('--au-block', '--tone-ok', '--accent-green'),
@@ -216,6 +221,13 @@ function mount(host: HTMLElement, context: Context): () => void {
   let pending = 0;
   let anchor: string | null = null;
   let lastRunningTime = -1;
+  /** The block that COPY or CUT took. */
+  let clip: Clip | null = null;
+  let said = '';
+  let saidUntil = 0;
+  /** How long the scroll bar's track is, in seconds, and when a hand last moved it. */
+  let reach = 0;
+  let pannedAt = -Infinity;
 
   const root = element('div', 'au-timeline', 'display:flex;flex-direction:column;height:100%;min-height:0;min-width:0');
   const tools = element('div', 'au-row au-timeline-tools', 'display:flex;flex-wrap:wrap;gap:3px;flex:none');
@@ -232,7 +244,11 @@ function mount(host: HTMLElement, context: Context): () => void {
     key('−', 'Zoom out (also Control and the wheel)', () => zoom(width / 2, 1 / 1.5)),
     key('+', 'Zoom in (also Control and the wheel)', () => zoom(width / 2, 1.5)),
     key('FIT', 'Show the whole take', () => { view = { start: 0, scale: clamp(width / endOfTake(), MINIMUM_SCALE, MAXIMUM_SCALE) }; schedule(); }),
-    followKey);
+    followKey,
+    key('HOME', 'Go to the top of the take, time code 00:00:00:00 (Home)', () => { clock.locate(0); view = { ...view, start: 0 }; schedule(); }),
+    key('CUT', 'Take the selected block out and keep it (Control and X)', () => cut()),
+    key('COPY', 'Keep a copy of the selected block; with no range, of the whole tracks (Control and C)', () => copyBlock()),
+    key('PASTE', 'Lay the kept block on the selected tracks at the clicked time (Control and V)', () => paste()));
 
   const top = element('div', 'au-timeline-top', `display:flex;flex:none;height:${RULER_HEIGHT}px`);
   const corner = element('div', 'au-screen au-timeline-time', `width:${HEADER_WIDTH}px;flex:none;box-sizing:border-box;overflow:hidden;white-space:nowrap`);
@@ -269,6 +285,93 @@ function mount(host: HTMLElement, context: Context): () => void {
   function zoom(across: number, factor: number): void { view = zoomAbout(view, across, factor); schedule(); }
   function setDrawing(on: boolean): void { drawing = on; schedule(); }
   function schedule(): void { if (!pending) pending = requestAnimationFrame(render); }
+
+  /* ── blocks ── */
+
+  const say = (text: string): void => {
+    said = text;
+    saidUntil = performance.now() + 2000;
+    setTimeout(() => schedule(), 2100);
+    schedule();
+  };
+  const currentPass = (): number => Math.max(1, store.take().passes);
+  /** The selected tracks in the order of the face. */
+  const chosenKeys = (): string[] => inChannelOrder(store.tracks()).filter((track) => selection.keys.has(track.key)).map((track) => track.key);
+
+  /** Tries an edit on copies first, so that a refused one leaves no step of undo. */
+  function change(label: string, operation: (tracks: Track[]) => void): boolean {
+    if (store.passOpen) { refuse(); return false; }
+    try {
+      operation(structuredClone(store.tracks()) as Track[]);
+      store.edit(label, (tracks) => operation(tracks));
+      return true;
+    } catch (error) {
+      say(error instanceof Error ? error.message : 'FAILED');
+      return false;
+    }
+  }
+
+  function copyBlock(): boolean {
+    const keys = chosenKeys();
+    if (!keys.length) { say('SELECT A TRACK'); return false; }
+    clip = copyClip(store.tracks(), keys, selection.from, selection.to);
+    say(`COPIED ${keys.length}`);
+    return true;
+  }
+
+  function cut(): void {
+    const keys = chosenKeys();
+    if (store.passOpen) { refuse(); return; }
+    if (!copyBlock()) return;
+    const ranged = selection.to > selection.from;
+    if (change('cut a block', (tracks) => { clearRange(tracks, keys, ranged ? selection.from : 0, ranged ? selection.to : Infinity, currentPass()); })) say(`CUT ${keys.length}`);
+  }
+
+  function paste(): void {
+    const held = clip;
+    if (!held) { say('NOTHING COPIED'); return; }
+    const keys = chosenKeys();
+    if (change('paste a block', (tracks) => { pasteClip(tracks, held, keys, held.ranged ? selection.from : 0, currentPass()); })) say(`PASTED ${keys.length}`);
+  }
+
+  /** Moves (or, with Alt, copies) the selected block by some seconds and some rows. */
+  function moveBlock(block: Extract<Gesture, { type: 'block' }>): void {
+    const keys = chosenKeys();
+    const { from, to } = selection;
+    const at = Math.max(0, from + block.later);
+    const targets = rows.flatMap((track, index) => (selection.keys.has(track.key) && rows[index + block.down] ? [rows[index + block.down]!.key] : []));
+    if (!targets.length) return;
+    const done = change(block.copy ? 'copy a block' : 'move a block', (tracks) => {
+      const taken = copyClip(tracks, keys, from, to);
+      if (!block.copy) clearRange(tracks, keys, from, to, currentPass());
+      pasteClip(tracks, taken, targets, at, currentPass());
+    });
+    if (!done) return;
+    selection.keys.clear();
+    for (const target of targets) selection.keys.add(target);
+    selection.from = at;
+    selection.to = at + (to - from);
+    context.select();
+  }
+
+  const onKeyboard = (event: KeyboardEvent): void => {
+    if (!root.offsetParent) return;
+    if (event.target instanceof HTMLElement && event.target.closest('input, textarea, [contenteditable]')) return;
+    /* HOME: the top of the take, second 0 of the time code. */
+    if (event.key === 'Home') {
+      event.preventDefault();
+      clock.locate(0);
+      view = { ...view, start: 0 };
+      schedule();
+      return;
+    }
+    if (!(event.ctrlKey || event.metaKey)) return;
+    const act = { x: cut, c: copyBlock, v: paste }[event.key.toLowerCase()];
+    if (!act) return;
+    event.preventDefault();
+    act();
+  };
+  document.addEventListener('keydown', onKeyboard);
 
   /* ── headers ── */
 
@@ -333,6 +436,13 @@ function mount(host: HTMLElement, context: Context): () => void {
       setText(header.id, track.address.id);
       setText(header.control, track.address.control.toUpperCase());
       setText(header.label, track.label);
+      const family = familyOf(track);
+      setState(header.row, 'data-family', family);
+      header.row.style.borderLeft = `5px solid ${colours.family[family]}`;
+      header.control.style.color = colours.family[family];
+      /* A heavier line where the next channel starts. */
+      const before = rows[first + slot - 1];
+      header.row.style.borderTop = before && (before.address.id !== track.address.id || before.address.device !== track.address.device) ? `2px solid ${colours.ink}` : 'none';
       const mode = player.mode(track.key);
       const writing = player.writing(track.key);
       setState(header.lamp, 'data-mode', mode);
@@ -352,7 +462,7 @@ function mount(host: HTMLElement, context: Context): () => void {
 
   /** A track's events as they are while a hand is still on them. */
   function eventsShown(track: Track): readonly AutomationEvent[] {
-    if (!gesture || gesture.type === 'range' || gesture.key !== track.key) return track.events;
+    if (!gesture || gesture.type === 'range' || gesture.type === 'block' || gesture.key !== track.key) return track.events;
     if (gesture.type === 'point') return gesture.moved ? moveEvent(track.events, gesture.number, gesture.time, gesture.value) : track.events;
     return applyStroke(track.events, gesture.points, { number: -1e9, pass: 0, gesture: 0 }, gesture.to);
   }
@@ -368,10 +478,11 @@ function mount(host: HTMLElement, context: Context): () => void {
     const leftOf = (index: number): number => across(index === 0 ? 0 : events[index].time);
     const rightOf = (index: number): number => (index + 1 < events.length ? across(events[index + 1].time) : width);
     const laneHeight = ROW_HEIGHT - 2 * INSET;
+    const family = colours.family[familyOf(track)];
 
     if (track.kind === 'level') {
       const range = laneRange(track);
-      paint.strokeStyle = colours.curve;
+      paint.strokeStyle = family;
       paint.lineWidth = 1.5;
       paint.beginPath();
       let started = false;
@@ -408,10 +519,10 @@ function mount(host: HTMLElement, context: Context): () => void {
         const left = leftOf(index);
         const wide = Math.max(1, rightOf(index) - left);
         if (track.kind === 'switch') {
-          if (value) { paint.fillStyle = colours.block; paint.fillRect(left, laneTop + INSET, wide, laneHeight); }
+          if (value) { paint.fillStyle = family; paint.fillRect(left, laneTop + INSET, wide, laneHeight); }
           else { paint.fillStyle = colours.line; paint.fillRect(left, laneTop + ROW_HEIGHT - INSET - 2, wide, 2); }
         } else if (value !== null) {
-          paint.strokeStyle = colours.curve;
+          paint.strokeStyle = family;
           paint.lineWidth = 1;
           paint.strokeRect(left + 0.5, laneTop + INSET + 0.5, Math.max(1, wide - 1), laneHeight - 1);
           paint.save();
@@ -454,6 +565,12 @@ function mount(host: HTMLElement, context: Context): () => void {
     paint.fillRect(Math.round(across), 0, thick, tall);
   }
 
+  /** True where a channel starts, below another channel. */
+  const before = (index: number, track: Track): boolean => {
+    const above = rows[index - 1];
+    return !!above && (above.address.id !== track.address.id || above.address.device !== track.address.device);
+  };
+
   function paintLanes(first: number, after: number, scrolled: number, colours: Colours): void {
     const paint = painterOf(lanes, width, height);
     if (!paint) return;
@@ -475,6 +592,7 @@ function mount(host: HTMLElement, context: Context): () => void {
         paint.fillRect(left, laneTop, right - left, ROW_HEIGHT);
         paint.globalAlpha = 1;
       }
+      if (before(index, track)) { paint.fillStyle = colours.ink; paint.fillRect(0, laneTop, width, 2); }
       if (player.writing(track.key)) {
         paint.fillStyle = colours.write;
         paint.fillRect(0, laneTop, 3, ROW_HEIGHT);
@@ -482,6 +600,15 @@ function mount(host: HTMLElement, context: Context): () => void {
       paintTrack(paint, track, laneTop, colours);
       paint.fillStyle = colours.line;
       paint.fillRect(0, laneTop + ROW_HEIGHT - 1, width, 1);
+    }
+    if (gesture?.type === 'block' && gesture.moved) {
+      const at = Math.max(0, selection.from + gesture.later);
+      paint.strokeStyle = colours.select;
+      paint.lineWidth = 2;
+      rows.forEach((track, index) => {
+        if (!selection.keys.has(track.key) || !gesture || gesture.type !== 'block' || !rows[index + gesture.down]) return;
+        paint.strokeRect(timeToAcross(view, at), (index + gesture.down) * ROW_HEIGHT - scrolled + 1, (selection.to - selection.from) * view.scale, ROW_HEIGHT - 2);
+      });
     }
     for (const marker of store.take().markers) paintLine(paint, marker.time, height, colours.marker);
     paintLine(paint, clock.time, height, colours.head, 2);
@@ -533,7 +660,7 @@ function mount(host: HTMLElement, context: Context): () => void {
     lanes.style.touchAction = drawing ? 'none' : 'pan-y';
     lanes.style.cursor = drawing ? 'crosshair' : 'default';
 
-    rows = filterTracks(tracks, device, search);
+    rows = inChannelOrder(filterTracks(tracks, device, search));
     empty.style.display = rows.length > 0 ? 'none' : '';
     setText(empty, tracks.length === 0 ? 'NOTHING HAS MOVED YET' : 'NO TRACK MATCHES');
     empty.title = tracks.length === 0 ? 'A track starts the first time its control is moved, while recording' : 'Change the device keys or the FIND words';
@@ -550,14 +677,18 @@ function mount(host: HTMLElement, context: Context): () => void {
     }
     lastRunningTime = clock.time;
 
-    const total = Math.max(endOfTake() + (width * 0.5) / view.scale, view.start + width / view.scale);
+    /* While a hand is on the scroll bar its track keeps its length. Why: a track that shortened under the thumb as it
+     * went left made every movement of the hand count for less (user, 2026-12-25: leftward "is really slow"). */
+    const wantedReach = Math.max(endOfTake() + (width * 0.5) / view.scale, view.start + width / view.scale);
+    reach = performance.now() - pannedAt < 1500 ? Math.max(reach, wantedReach) : wantedReach;
+    const total = reach;
     pan.style.width = `${width}px`;
     panSpacer.style.width = `${Math.min(total * view.scale, 15e6)}px`;
     const panned = Math.round(view.start * view.scale);
     if (Math.abs(pan.scrollLeft - panned) > 1) pan.scrollLeft = panned;
 
     const colours = coloursOf(root);
-    setText(corner, performance.now() < refusedUntil ? 'STOP FIRST' : clock.timeCode(clock.time));
+    setText(corner, performance.now() < refusedUntil ? 'STOP FIRST' : performance.now() < saidUntil ? said : clock.timeCode(clock.time));
     const scrolled = scroller.scrollTop;
     const [first, after] = rowsInSight(scrolled, height, ROW_HEIGHT, rows.length);
     renderHeaders(first, after, scrolled, colours);
@@ -610,6 +741,8 @@ function mount(host: HTMLElement, context: Context): () => void {
         const value = !heldAt(track.events, time);
         gesture = { type: 'draw', key: track.key, kind: track.kind, row, points: [{ time, value }], to: time, flipped: value };
       }
+    } else if (selection.to > selection.from && time >= selection.from && time <= selection.to && selection.keys.has(track.key) && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      gesture = { type: 'block', time, row, later: 0, down: 0, moved: false, copy: event.altKey };
     } else {
       let under = eventUnder(track, across, down, row);
       if (under && store.passOpen) { refuse(); under = undefined; }
@@ -617,7 +750,7 @@ function mount(host: HTMLElement, context: Context): () => void {
         ? { type: 'point', key: track.key, row, number: under.number, time: under.time, value: under.value, moved: false }
         : { type: 'range', time, row, moved: false, add: event.ctrlKey || event.metaKey };
     }
-    if (gesture && gesture.type !== 'range') player.touch(gesture.key, true);
+    if (gesture && gesture.type !== 'range' && gesture.type !== 'block') player.touch(gesture.key, true);
     schedule();
   });
 
@@ -628,6 +761,11 @@ function mount(host: HTMLElement, context: Context): () => void {
       if (!gesture.moved && Math.abs(timeToAcross(view, gesture.time) - across) < 4 && rowAt(down) === gesture.row) return;
       gesture.moved = true;
       selectRange(gesture, time, clamp(rowAt(down), 0, rows.length - 1));
+    } else if (gesture.type === 'block') {
+      if (!gesture.moved && Math.abs(timeToAcross(view, gesture.time) - across) < 4 && rowAt(down) === gesture.row) return;
+      gesture.moved = true;
+      gesture.later = time - gesture.time;
+      gesture.down = clamp(rowAt(down), 0, rows.length - 1) - gesture.row;
     } else {
       const track = store.track(gesture.key);
       if (!track) return;
@@ -668,7 +806,7 @@ function mount(host: HTMLElement, context: Context): () => void {
   }
 
   /** Writes what the hand did, as one step of undo. */
-  function commit(done: Exclude<Gesture, { type: 'range' }>): void {
+  function commit(done: Exclude<Gesture, { type: 'range' } | { type: 'block' }>): void {
     if (done.type === 'point' && !done.moved) return;
     if (store.passOpen) { refuse(); return; }
     const label = done.type === 'point' ? 'move a point' : done.kind === 'level' ? 'draw a level' : 'paint a switch';
@@ -692,7 +830,15 @@ function mount(host: HTMLElement, context: Context): () => void {
     const done = gesture;
     if (!done) return;
     gesture = null;
-    if (done.type === 'range') {
+    if (done.type === 'block') {
+      if (done.moved && !cancelled) moveBlock(done);
+      else if (!cancelled && rows[done.row]) {
+        selection.keys.clear();
+        selection.keys.add(rows[done.row]!.key);
+        selection.from = selection.to = done.time;
+        context.select();
+      }
+    } else if (done.type === 'range') {
       if (!done.moved && !cancelled && rows[done.row]) {
         if (!done.add) selection.keys.clear();
         selection.keys.add(rows[done.row].key);
@@ -748,6 +894,7 @@ function mount(host: HTMLElement, context: Context): () => void {
   pan.addEventListener('scroll', () => {
     if (Math.abs(pan.scrollLeft - view.start * view.scale) <= 1) return;
     view = { ...view, start: pan.scrollLeft / view.scale };
+    pannedAt = performance.now();
     follow = follow && !clock.running;
     schedule();
   });
@@ -764,6 +911,7 @@ function mount(host: HTMLElement, context: Context): () => void {
 
   return () => {
     for (const stop of stops) stop();
+    document.removeEventListener('keydown', onKeyboard);
     resize.disconnect();
     looks.disconnect();
     cancelAnimationFrame(pending);

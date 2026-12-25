@@ -7,6 +7,7 @@
  * A refused edit throws an Error whose message is lettering for the face.
  */
 import type { AutomationEvent, TakeFile, Track, Value } from './model';
+import { trackKey } from './model.ts';
 
 export interface Report {
   /** Tracks that are different afterwards. */
@@ -163,6 +164,65 @@ function lay(track: Track, at: number, segment: Segment, pass: number, result: R
   track.events.splice(position, 0, ...head, ...fresh);
   if (!stateful(track)) track.events = [preset, ...track.events.slice(1).sort((one, other) => one.time - other.time)];
   tidy(track);
+}
+
+/** A block of automation that was copied or cut: one piece for each track. */
+export interface Clip {
+  /** True when a range of time was copied; false when the whole tracks were. */
+  ranged: boolean;
+  pieces: { source: Track; segment: Segment }[];
+}
+
+/** Copies the range of the tracks. Without a range (to not after from), the whole tracks. */
+export function copyClip(tracks: readonly Track[], keys: readonly string[], from: number, to: number): Clip {
+  const ranged = to > from;
+  numbered(tracks);
+  return {
+    ranged,
+    pieces: selected(tracks, keys).map((track) =>
+      ({ source: structuredClone(track), segment: cutOut(track, ranged ? from : 0, ranged ? to : Infinity) }))
+  };
+}
+
+const channelOf = (track: Track): string => `${track.address.device} ${track.address.id}`;
+
+/**
+ * Lays a copied block at a time. One piece goes on every chosen track of its kind. Otherwise the channels of the chosen
+ * tracks take the channels of the block in turn, control for control; a control that has no track yet gets one.
+ */
+export function pasteClip(tracks: Track[], clip: Clip, keys: readonly string[], at: number, pass = 1): Report {
+  if (!Number.isFinite(at) || at < 0) throw new Error('BAD TIME');
+  if (!clip.pieces.length) throw new Error('NOTHING COPIED');
+  const chosen = selected(tracks, keys);
+  numbered(tracks);
+  const result = report();
+  const put = (track: Track, segment: Segment) => eachTrack([track], result, (each) => lay(each, at, segment, pass, result));
+  const [first] = clip.pieces;
+  if (clip.pieces.length === 1 && chosen.every((track) => track.kind === first!.source.kind)) {
+    for (const track of chosen) put(track, first!.segment);
+    return result;
+  }
+  const groups = [...new Set(clip.pieces.map((piece) => channelOf(piece.source)))]
+    .map((channel) => clip.pieces.filter((piece) => channelOf(piece.source) === channel));
+  const channels = [...new Set(chosen.map(channelOf))].map((channel) => chosen.find((track) => channelOf(track) === channel)!);
+  let placed = 0;
+  channels.forEach((channel, place) => {
+    for (const { source, segment } of groups[place % groups.length]!) {
+      if (source.address.device !== channel.address.device) continue;
+      const address = { ...source.address, id: channel.address.id };
+      let track = tracks.find((each) => each.key === trackKey(address));
+      if (track && track.kind !== source.kind) continue;
+      if (!track) {
+        track = { ...structuredClone(source), key: trackKey(address), address, label: channel.label, events: [{ ...source.events[0]!, number: ++lastNumber, time: 0 }] };
+        tracks.push(track);
+        result.tracks++;
+      }
+      put(track, segment);
+      placed++;
+    }
+  });
+  if (!placed) throw new Error('NOTHING FITS THERE');
+  return result;
 }
 
 /** Adds an amount to the levels of the range; switches and choices are left as they are. */

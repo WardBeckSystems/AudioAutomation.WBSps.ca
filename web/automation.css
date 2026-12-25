@@ -107,6 +107,11 @@ input.au-screen[aria-invalid="true"], .au-edl-input[aria-invalid="true"] { color
   --au-note: var(--wbs-legend, #ea580c); --au-marker: var(--wbs-legend, #ea580c);
   --au-line: color-mix(in srgb, var(--wbs-ink, #e6eaee) 28%, transparent);
 }
+/* One colour for each family of control. */
+.au-timeline .au-body {
+  --au-kind-fader: #e6eaee; --au-kind-key: #22c55e; --au-kind-pan: #facc15; --au-kind-eq: #38bdf8;
+  --au-kind-dynamics: #c084fc; --au-kind-send: #f472b6; --au-kind-note: #fb923c; --au-kind-other: #94a3b8;
+}
 .au-timeline-devices { flex: 1 0 100%; }
 .au-timeline-find { width: 12rem; height: var(--wbs-key); }
 .au-timeline-time.dm-name { align-self: center; padding: 3px; }
@@ -168,3 +173,13 @@ input.au-screen[aria-invalid="true"], .au-edl-input[aria-invalid="true"] { color
 
 /* safe is a block, not a live lamp: amber, never the green of a key that is on */
 .au-panel .wbs-key.au-safe[aria-pressed="true"], .au-timeline-head .wbs-key[aria-pressed="true"] { background: #f59e0b; color: #111; text-shadow: none; box-shadow: none; }
+
+/* The control's family colours its cell in the event list. */
+.au-edl-line[data-family="fader"] > :nth-child(5) { color: #e6eaee; }
+.au-edl-line[data-family="key"] > :nth-child(5) { color: #22c55e; }
+.au-edl-line[data-family="pan"] > :nth-child(5) { color: #facc15; }
+.au-edl-line[data-family="eq"] > :nth-child(5) { color: #38bdf8; }
+.au-edl-line[data-family="dynamics"] > :nth-child(5) { color: #c084fc; }
+.au-edl-line[data-family="send"] > :nth-child(5) { color: #f472b6; }
+.au-edl-line[data-family="note"] > :nth-child(5) { color: #fb923c; }
+.au-edl-line[aria-selected="true"] > :nth-child(5) { color: #100; }

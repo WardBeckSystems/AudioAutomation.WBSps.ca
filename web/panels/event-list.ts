@@ -4,6 +4,7 @@
  * in the page, so a take of 100,000 events scrolls. The logic above the panel needs no page and is what the test runs.
  */
 import type { AutomationEvent, Context, ControlKind, Device, Panel, TakeFile, Track, Value } from '../model';
+import { familyOf } from '../order.ts';
 
 /** One line of the list. */
 export interface Line { id: string; track: Track; event: AutomationEvent }
@@ -265,6 +266,7 @@ function mount(host: HTMLElement, context: Context): () => void {
       row.dataset.place = String(place);
       const selected = chosen.has(line.id);
       row.setAttribute('aria-selected', String(selected));
+      row.dataset.family = familyOf(line.track);
       row.classList.toggle('au-edl-current', place === current);
       row.classList.toggle('au-edl-ranged', !selected && keys.has(line.track.key) && line.event.time >= from && line.event.time <= to);
       cellsOf(line, clock.timeCode(line.event.time)).forEach((text, column) => {
