@@ -168,7 +168,7 @@ function painterOf(canvas: HTMLCanvasElement, width: number, height: number): Ca
   return paint;
 }
 
-interface Colours { ink: string; line: string; curve: string; block: string; note: string; head: string; marker: string; select: string; write: string; font: string; family: Record<Family, string> }
+interface Colours { ink: string; point: string; line: string; curve: string; block: string; note: string; head: string; marker: string; select: string; write: string; font: string; family: Record<Family, string> }
 
 /** The theme's colours now. An --au- variable wins, then the theme's own; the ink of the text is the last resort. */
 function coloursOf(from: Element): Colours {
@@ -182,6 +182,7 @@ function coloursOf(from: Element): Colours {
   };
   return {
     ink: style.color,
+    point: first('--au-point'),
     family: Object.fromEntries((['fader', 'key', 'pan', 'eq', 'dynamics', 'send', 'note', 'other'] as const)
       .map((family) => [family, first(`--au-kind-${family}`)])) as Record<Family, string>,
     line: first('--au-line', '--wbs-edge', '--border-subtle'),
@@ -572,7 +573,7 @@ function mount(host: HTMLElement, context: Context): () => void {
     /* Points to take hold of, when they stand far enough apart. */
     if (track.kind !== 'note' && after - from < width / 8) {
       const range = laneRange(track);
-      paint.fillStyle = colours.ink;
+      paint.fillStyle = colours.point;
       for (let index = from; index < after; index++) {
         const event = events[index];
         const down = typeof event.value === 'number' && track.kind === 'level' ? downOf(event.value, range, laneTop) : laneTop + ROW_HEIGHT / 2;

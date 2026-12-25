@@ -112,6 +112,10 @@ input.au-screen[aria-invalid="true"], .au-edl-input[aria-invalid="true"] { color
   --au-kind-fader: var(--wbs-ink, #e6eaee); --au-kind-key: #22c55e; --au-kind-pan: #facc15; --au-kind-eq: #38bdf8;
   --au-kind-dynamics: #c084fc; --au-kind-send: #f472b6; --au-kind-note: #fb923c; --au-kind-other: #94a3b8;
 }
+/* The wireframe look is white on black (user, 2026-12-25: "in wireframe mode the nodes on the timeline should be white"). */
+body.theme-wireframe .au-timeline .au-body {
+  --au-point: #fff; --au-curve: #fff; --au-kind-fader: #fff; --au-line: #5c5c5c;
+}
 .au-timeline-devices { flex: 1 0 100%; }
 .au-timeline-find { width: 12rem; height: var(--wbs-key); }
 .au-timeline-time.dm-name { align-self: center; padding: 3px; }

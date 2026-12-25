@@ -5,6 +5,7 @@
  */
 import type { Context, Panel, TakeFile, Track } from '../model';
 import type { Report } from '../edit.ts';
+import { fromDecisionList } from '../export/files.ts';
 import { clearRange, copy, cutTime, extract, insertTime, merge, moveMarkers, previewTrim, shift, splice, swap, thin, trim } from '../edit.ts';
 
 type Field = 'from' | 'to' | 'target';
@@ -32,7 +33,7 @@ const face = `
   <div class="au-row">${keyButton('copy', 'COPY', 'The range of the first selected track onto the others')}${keyButton('swap', 'SWAP', 'Two selected tracks change places in the range')}</div>
   <div class="au-row">${keyButton('splice', 'SPLICE', 'Lay the range again at TARGET')}${keyButton('shift', 'SHIFT', 'Move the range to TARGET')}</div>
   <div class="au-row">${keyButton('cut-time', 'CUT TIME', 'Remove the time from FROM to TO; later moves come earlier')}${keyButton('insert-time', 'ADD TIME', 'Put in empty time at FROM, as long as FROM to TO')}</div>
-  <div class="au-row">${keyButton('file', 'TAKE FILE', 'Choose another saved take to merge from')}${keyButton('merge', 'MERGE', 'The range of the selected tracks out of the chosen take')}<input type="file" class="au-file" accept=".json,application/json" hidden></div>
+  <div class="au-row">${keyButton('file', 'TAKE FILE', 'Choose another saved take to merge from')}${keyButton('merge', 'MERGE', 'The range of the selected tracks out of the chosen take')}<input type="file" class="au-file" accept=".jsonl" hidden></div>
   <div class="au-screen au-source" aria-label="Take to merge from"></div>
   <div class="au-row">${keyButton('undo', 'UNDO', 'Undo the last edit')}${keyButton('redo', 'REDO', 'Redo it')}</div>
   <div class="au-screen au-message" role="status"></div>`;
@@ -238,10 +239,8 @@ function mount(host: HTMLElement, context: Context): () => void {
       input.value = '';
       if (!file) return;
       file.text().then((text) => guarded(() => {
-        let parsed: TakeFile | null = null;
-        try { parsed = JSON.parse(text) as TakeFile; } catch { /* named below */ }
-        if (parsed?.format !== 'wbs-automation' || parsed.version !== 1 || !Array.isArray(parsed.tracks)) throw new Error('NOT A TAKE FILE');
-        other = parsed;
+        /* The file that the EDL key of TAKES writes, checked field by field as an import is. */
+        try { other = fromDecisionList(text); } catch { throw new Error('NOT A TAKE FILE'); }
         say('TAKE FILE READY');
       }));
     } else if (input === amountInput) {

@@ -112,8 +112,9 @@ export interface Clock {
   /** Seconds from the start of the take. */
   readonly time: number;
   readonly running: boolean;
-  /** 'sprockets': the SPROCKETS time code of the Audio Tap; 'page': this page's own clock. */
-  readonly source: 'sprockets' | 'page';
+  /** 'sprockets': the SPROCKETS time code of the Audio Tap; 'external': time code fed in by a program (sdk/timecode.ts);
+   *  'page': this page's own clock. */
+  readonly source: 'sprockets' | 'external' | 'page';
   frameRate: number;
   play(): void;
   stop(): void;

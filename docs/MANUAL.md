@@ -1,0 +1,258 @@
+# AudioAutomation: operator's manual
+
+[Overview and SDK](../README.md) · [API](API.md)
+
+![The editor](images/editor.png)
+
+## Contents
+
+1. [Start](#1-start) · 2. [Five minutes to a first pass](#2-five-minutes-to-a-first-pass) · 3. [Transport](#3-transport) ·
+4. [Automation modes](#4-automation-modes) · 5. [Timeline](#5-timeline) · 6. [EDL](#6-edl) · 7. [Edit](#7-edit) ·
+8. [Takes, files, snapshots](#8-takes-files-snapshots) · 9. [Keys on the console strips](#9-keys-on-the-console-strips) ·
+10. [Time code](#10-time-code) · 11. [What is recorded](#11-what-is-recorded) · 12. [Keyboard](#12-keyboard) ·
+13. [When something is wrong](#13-when-something-is-wrong)
+
+## 1. Start
+
+| Way | Do |
+|---|---|
+| In the XTM | menu **RECORDING ▸ AUTOMATION** |
+| Own window | **POP OUT** in that bucket |
+| Direct | open `automation.html` |
+
+The lamps at the top show which sources are on line: CONSOLE, ROUTING, INTERCOM, STATEBASE, NOTE FINDER. The first
+four need the Ward-Beck Audio Tap. The editor wears the same look as the console.
+
+Keep the editor open while you work: it does the recording. The take in hand is kept in the browser and comes back after
+a reload; **SAVE** makes a lasting version.
+
+## 2. Five minutes to a first pass
+
+1. Press **RECORD**. Time starts.
+2. Move a fader on the console. A track appears in the timeline.
+3. Press **STOP**. The pass is kept.
+4. Press **HOME**, then **RUN**. The console makes the moves again.
+5. To correct a move: press **RECORD**, hold the fader where it should be, let go. It glides back to the old moves (TOUCH).
+6. Press **UNDO** if you liked it better before.
+
+> **Playback moves the real console.** Make a track **SAFE** to keep playback off it.
+
+## 3. Transport
+
+![Transport](images/transport.png)
+
+| Control | Does |
+|---|---|
+| Time screen | the time code of the take |
+| LOCK lamp | lit when locked to the SPROCKETS time code |
+| SPROCKETS / PAGE CLOCK | where the time comes from |
+| RECORD | on: changes are written; switching it on starts time and opens a pass |
+| RUN | play |
+| STOP | stop and keep the pass |
+| ABORT | throw this pass away; press twice within 4 seconds |
+| LOCATE field and key | type `hours:minutes:seconds` or `…:frames`, then Enter |
+| CUE | put a cue marker here; PREVIOUS and NEXT go from marker to marker |
+| 1 … 8 | time registers: an empty one keeps the time, a full one goes to it |
+| STORE, then 1 … 8 | write over a register (also Shift and the number) |
+| GRAB ZERO | make this time the local zero |
+| LOCAL ZERO | show times counted from the local zero |
+| 24 · 25 · 29.97 DROP · 29.97 · 30 | frames each second |
+| UNDO · REDO | the last edit or pass; not while a pass is open |
+| NOTES | listen for notes, chord, tempo and beat in the audio |
+| MTC OUT and its list | send MIDI Time Code to the output you pick; nothing is sent before you pick |
+
+## 4. Automation modes
+
+![Automation](images/automation.png)
+
+Three columns, each set on its own:
+
+| Column | Controls |
+|---|---|
+| FADERS | faders and levels: channel, send, monitor |
+| CUTS | mutes: channel, send, monitor |
+| SOFT SW | everything else: equaliser and dynamics keys, routes, solo, pan, settings |
+
+| Mode | Playback | Recording |
+|---|---|---|
+| OFF | ignores the take | nothing |
+| READ | follows the take | nothing |
+| TOUCH | follows the take | while you hold the control; then it goes back |
+| LATCH | follows the take until touched | from the first touch until stop |
+| WRITE | replaced | from where time starts, touched or not |
+| T.WR | the take plus your offset | the offset, all the time |
+| T.RD | the take plus your offset | nothing new |
+| T.LT | the take plus your offset | the offset, from the first touch until stop |
+| T.TC | the take plus your offset | the offset while you hold |
+
+- Start: FADERS and CUTS are in TOUCH, SOFT SW in LATCH (soft switches have no TOUCH).
+- WRITE falls back to TOUCH (or READ) at the end of the run, so the next run does not write over everything.
+- The trim modes are for faders only.
+- A column key acts on the **selected** tracks, or on all when none is selected. **SET ALL** acts on every track.
+- A half-lit key: the selected tracks are in different modes.
+
+| Control | Does |
+|---|---|
+| SAFE | playback never moves the selected tracks |
+| TALK ARM | playback may open talk and microphone keys; off by default |
+| ABS | a trimmed control goes back to the take |
+| REL | the trim offset is kept and carried to the end of the take |
+| RETURN − / + | how long a released TOUCH control takes to go back: 0 to 10 seconds, at first 1 |
+| WRITING | lamps for the tracks being written now |
+
+A control is let go half a second after its last move.
+
+## 5. Timeline
+
+![Timeline](images/timeline.png)
+
+One row for each track, in channel order: the fader, then its keys. A heavier line starts the next channel. The colour
+at the left of a row gives the family: fader, key, pan, equaliser, dynamics, send, note, other. The lamp shows the mode
+and lights when the track is being written.
+
+| To | Do |
+|---|---|
+| Pick tracks | press a name; Control adds one; Shift takes the run |
+| Show one device | the device keys (ALL, CONSOLE, …) |
+| Find | type in FIND |
+| Go to a time | press the ruler |
+| Select a range of time | SELECT, drag across the lanes; or Shift and drag on the ruler |
+| Move one move | SELECT, drag its point |
+| Move a block | drag inside the selection; up and down changes track; Alt copies |
+| Draw | DRAW, drag along a lane: a level is drawn, a switch is painted |
+| Cut, copy, paste | CUT, COPY, PASTE; paste lands on the selected tracks at the selected time |
+| Loop | IN, OUT at the playhead, LOOP; with no points, LOOP takes the selection |
+| Keep the playhead in sight | FOLLOW |
+| Top of the take | HOME |
+| Zoom | − · + · FIT at the foot, or Control and the wheel |
+| Move along | the scroll bar, or Shift and the wheel |
+
+Editing is refused (**STOP FIRST**) while a pass is open. **NOTHING FITS THERE**: the block cannot go on those tracks.
+
+## 6. EDL
+
+![EDL](images/edl.png)
+
+Every event, in time order: number, time code, id, control, value before > value, name, pass. PRESET: the value before
+the first move.
+
+| To | Do |
+|---|---|
+| Show some devices | the device keys |
+| Find | type a channel, name, control or time, then FIND or Enter; Shift and Enter goes back |
+| Step | ◀ ▶ or the arrow keys |
+| Pick | press a line (time goes there); Control adds; Shift takes the run |
+| Change | type TIME and/or VALUE, then CHANGE |
+| Add | pick a line or track, type TIME and VALUE, then ADD |
+| Delete | DELETE |
+
+## 7. Edit
+
+![Edit](images/edit.png)
+
+Acts on the selected tracks between **FROM** and **TO** (**NOW** takes the playhead; **WHOLE** takes the whole take).
+
+| Key | Does |
+|---|---|
+| TRIM amount, −.25 … +.25 | how many decibels |
+| PREVIEW | says what the trim would do; changes nothing |
+| A/B | the amount before this one, and back |
+| TRIM · CANCEL | do it · drop it |
+| CLEAR | take the moves in the range away |
+| EXTRACT | keep only the range |
+| THIN | fewer fader points: at most ten each second inside a touch |
+| COPY | the range of the first selected track onto the others |
+| SWAP | two tracks change places in the range |
+| SPLICE | lay the range again at TARGET |
+| SHIFT | move the range to TARGET |
+| CUT TIME | remove the time; everything later comes earlier |
+| ADD TIME | put empty time in at FROM, as long as the range |
+| TAKE FILE, MERGE | bring the range of the selected tracks in from an `.edl.jsonl` file |
+| UNDO · REDO | 200 steps |
+
+## 8. Takes, files, snapshots
+
+![Takes](images/takes.png)
+
+| Control | Does |
+|---|---|
+| PROJECT, TITLE, COMMENT | names of the take |
+| SAVE | a new version in this browser; nothing is written over |
+| NEW | an empty take in the same project |
+| The list | press a version to load it |
+| EDL | the master file, `.edl.jsonl` |
+| CSV · OTIO · MIDI · TEXT | spreadsheet · OpenTimelineIO markers · Standard MIDI File · a list to read |
+| IMPORT | load an `.edl.jsonl` file |
+
+Saved versions live in the browser. Export the **EDL** to keep a take elsewhere.
+
+**Snapshots and cues** are the Audio Tap's own.
+
+| Control | Does |
+|---|---|
+| SNAPSHOT, STORE | the Tap stores the console under the lowest free number |
+| Press a snapshot, RECALL | the Tap recalls it, with the FADE time |
+| CUE | add the chosen snapshot to the cue list |
+| GO · BACK | fire the next or the last cue |
+| REMOVE CUE | take the chosen cue out |
+
+Recalls are written in the take as a record. Playback moves recorded control values; it never recalls a snapshot.
+
+## 9. Keys on the console strips
+
+Each channel strip has **TOUCH, LATCH, OFF, SAFE** under SOLO. They set that channel in the editor, and the editor
+lights them. Both must run in the same browser, and the editor must be open.
+
+![Strip](images/strip.png)
+
+## 10. Time code
+
+| Source | When |
+|---|---|
+| SPROCKETS of the Audio Tap | while it is locked and rolling |
+| The page clock | at all other times |
+
+RUN, STOP and LOCATE belong to the editor; they are never sent to the Tap. Time does not run backwards by itself: a
+small step back of SPROCKETS holds the time, a large one is not followed. A locate closes the open pass and keeps it.
+
+**MTC OUT** sends the editor's time to other machines. 29.97 non-drop goes out with the code for 30.
+
+## 11. What is recorded
+
+| Device | What |
+|---|---|
+| console | fader, mute, pan, push, pick, sensitivity, equaliser and compressor keys and settings, insert, solo, masters, sub-groups, group master, source, sends |
+| routing | router outputs, insert returns, matrix inputs and crosspoints (on, level, delay) |
+| intercom, turret, keys | talk, listen and level keys, turret and key panels, interruptible foldback, input patch |
+| processing, system | module parameters of the Tap, statebase values, settings written by other XTM windows; snapshot recalls |
+| notes | found notes, chord, tempo, beat |
+
+Passwords, tokens, accounts and mail addresses are never read into a take.
+
+## 12. Keyboard
+
+| Key | Does |
+|---|---|
+| Space | run or stop |
+| Control+Z | undo |
+| Control+Shift+Z, Control+Y | redo |
+| Home | top of the take |
+| I · O · L | loop in · out · on |
+| Control+X · C · V | cut · copy · paste |
+| Arrow up and down, Delete | in the EDL list |
+| Enter | take the typed value |
+
+Keys do nothing to the transport while you type in a field.
+
+## 13. When something is wrong
+
+| You see | Cause | Do |
+|---|---|---|
+| NOTHING HAS MOVED YET | no control moved while recording | press RECORD, then move |
+| A move is not recorded | OFF or READ, or RECORD is off | set TOUCH or LATCH; press RECORD |
+| A control does not play back | SAFE, OFF or WRITE; a hand on it; TALK ARM off | check the mode column and SAFE |
+| A source lamp is dark | no Audio Tap | start the Tap |
+| STOP FIRST · HALT FIRST | a pass is open | STOP |
+| NO TAP (snapshots) | the Tap is away | start the Tap |
+| Strip keys do nothing | editor closed, or another browser | open the editor beside the console |
+| BAD FILE | not an `.edl.jsonl` of this format | export with the EDL key |
