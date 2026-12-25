@@ -31,3 +31,20 @@ node test/end-to-end.mjs    # the whole editor in a headless browser, against a 
 - Not yet tried on a running Audio Tap with real audio.
 
 Design: issues 347 to 350 of WardBeckSystems/XTM.WBSps.ca.
+
+## MIDI file: the event of each console control
+
+Channel `n` = MIDI channel `(n-1) mod 16 + 1` on port `(n-1) div 16 + 1`. Sub-groups: port 9. AUX masters: port 10. GCA
+masters: port 11. Found notes: port 12. Everything else: port 13.
+
+| Control | Event |
+|---|---|
+| Fader (channel, sub-group, master) | Pitch wheel, 14-bit, on the fader's taper |
+| PAN · SENS · PUSH · PICK · GCA | CC 10 · 12 · 13 · 14 · 15 |
+| AUX send 1-4 · 5-8 | CC 16-19 · 84-87 |
+| CH ON (MUTE inverted) · SOLO · EQ · COMP · INSERT | CC 20 · 21 · 22 · 23 · 24 |
+| MASTER 1 · MASTER 2 | CC 25 · 26 |
+| Sub-group keys 1-8 | CC 40-47 |
+| AUX 1-8 off · before fader | CC 52-59 · 60-67 |
+
+The live `WBS CC` map of the Audio Tap (MIDI.WBSps.ca) uses the same CC numbers, with the fader on CC 7.

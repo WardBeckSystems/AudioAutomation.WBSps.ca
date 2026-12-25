@@ -11,6 +11,7 @@
  */
 import { trackKey } from '../model.ts';
 import type { AutomationEvent, ControlKind, Device, TakeFile, Track, Value } from '../model';
+import { faderPosition, midiEventOf, NOTE_PORT, OTHER_PORT } from './midi-map.ts';
 
 export type ExportKind = 'edl' | 'csv' | 'otio' | 'midi' | 'text';
 export interface ExportedFile { name: string; type: string; data: string | Uint8Array<ArrayBuffer> }
@@ -233,8 +234,9 @@ function chunk(messages: Message[]): number[] {
 }
 
 /**
- * Format 1: a first track of tempo and markers; then a track for each control. Found notes are on channel 1, the
- * console moves are control changes on channels 2 to 16 (7 bits only: the EDL stays the master).
+ * Format 1: a first track of tempo and markers; then a track for each control. The console's faders are pitch wheels
+ * (14 bits) and its keys and knobs fixed control changes (midi-map.ts). Found notes and every other control are on
+ * ports of their own. The EDL stays the master.
  */
 export function toMidi(take: TakeFile): Uint8Array<ArrayBuffer> {
   const isTempo = (track: Track): boolean => track.address.device === 'notes' && /^(tempo|bpm)$/i.test(track.address.control);
@@ -261,7 +263,10 @@ export function toMidi(take: TakeFile): Uint8Array<ArrayBuffer> {
   for (const track of take.tracks) {
     if (isTempo(track)) continue;
     const messages: Message[] = [{ tick: 0, order: 0, bytes: words(0x03, `${track.key} ${track.label}`.trim()) }];
+    const mapped = midiEventOf(track);
+    const port = (number: number): Message => ({ tick: 0, order: 0, bytes: meta(0x21, [number]) });
     if (track.kind === 'note') {
+      messages.push(port(NOTE_PORT));
       track.events.forEach((event, place) => {
         const note = event.value;
         if (typeof note !== 'number' || !Number.isInteger(note) || note < 0 || note > 127) return;
@@ -277,23 +282,36 @@ export function toMidi(take: TakeFile): Uint8Array<ArrayBuffer> {
         if (typeof value !== 'number' || maximum <= minimum) return null;
         return Math.round(Math.min(1, Math.max(0, (value - minimum) / (maximum - minimum))) * 127);
       };
-      if (!track.events.some((event) => scaled(event.value) !== null) || used >= 15 * CONTROLLERS.length) continue;
-      const status = 0xb1 + Math.floor(used / CONTROLLERS.length), controller = CONTROLLERS[used % CONTROLLERS.length];
-      used += 1;
+      const pitch = mapped?.control === 'pitch';
+      /* The event's value: 14 bits of cap travel for a pitch wheel, 7 bits for a control change. */
+      const sent = (value: Value): number | null => {
+        if (pitch) return typeof value === 'number' ? Math.round(faderPosition(value) * 16383) : null;
+        const plain = scaled(value);
+        return plain === null ? null : mapped?.inverted ? 127 - plain : plain;
+      };
+      if (!track.events.some((event) => sent(event.value) !== null)) continue;
+      if (!mapped && used >= 16 * CONTROLLERS.length) continue;
+      const channel = mapped ? mapped.channel : Math.floor(used / CONTROLLERS.length);
+      const controller = mapped ? mapped.control : CONTROLLERS[used % CONTROLLERS.length]!;
+      if (!mapped) used += 1;
+      messages.push(port(mapped ? mapped.port : OTHER_PORT),
+        { tick: 0, order: 0, bytes: words(0x01, `port ${(mapped ? mapped.port : OTHER_PORT) + 1} channel ${channel + 1} ${pitch ? 'pitch wheel' : `CC ${controller}`}`) });
+      const bytesOf = (value: number): number[] =>
+        controller === 'pitch' ? [0xe0 | channel, value & 0x7f, value >> 7] : [0xb0 | channel, controller, value];
       for (const event of track.events) {
-        const target = scaled(event.value);
+        const target = sent(event.value);
         if (target === null) continue;
-        const from = scaled(event.was);
+        const from = sent(event.was);
         // A move with a duration is written as a ramp.
         const steps = event.over && from !== null ? Math.min(127, Math.max(1, Math.abs(target - from))) : 1;
         for (let step = 1; step <= steps; step += 1) {
           const value = steps === 1 ? target : Math.round(from! + (target - from!) * step / steps);
           const time = steps === 1 ? event.time + (event.over ?? 0) : event.time + event.over! * step / steps;
-          messages.push({ tick: tickAt(time), order: 1, bytes: [status, controller, value] });
+          messages.push({ tick: tickAt(time), order: 1, bytes: bytesOf(value) });
         }
       }
     }
-    if (messages.length > 1) chunks.push(chunk(messages));
+    if (messages.length > 2) chunks.push(chunk(messages));
   }
   const head = [...encoder.encode('MThd'), ...bigEndian(6, 4), 0, 1, ...bigEndian(chunks.length, 2), ...bigEndian(TICKS_PER_QUARTER, 2)];
   const all = new Uint8Array(head.length + chunks.reduce((sum, each) => sum + each.length, 0));
