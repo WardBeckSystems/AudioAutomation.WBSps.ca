@@ -1,0 +1,167 @@
+/*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
+/* The full window automation editor: no page scroll; the transport across the top, the timeline large in the middle,
+   AUTOMATION and EDIT on the left, the EDL (edit decision list) and TAKES on the right. The colours are the look's own
+   tokens: --wbs-plate (face), --wbs-ink (lettering), --wbs-legend (silkscreen), --wbs-edge. */
+html:has(#automation) { font-size: clamp(16px, 0.4vw + 8.3px, 23px); }
+body:has(#automation) { background: var(--wbs-bay-bg, #0c0d0f); }
+
+#automation {
+  --wbs-key: 1.5rem;
+  --au-gap: 4px;
+  width: 100vw; height: 100vh; height: 100dvh; box-sizing: border-box; padding: var(--au-gap);
+  display: grid; gap: var(--au-gap); overflow: hidden;
+  grid-template-columns: 22rem minmax(0, 1fr) 33rem;
+  grid-template-rows: auto minmax(0, auto) minmax(0, 1fr);
+  grid-template-areas:
+    "transport transport transport"
+    "modes timeline event-list"
+    "edit timeline takes";
+}
+
+/* ── the panel faces ── */
+.au-panel {
+  --au-screw: var(--wbs-screw) ;
+  min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; box-sizing: border-box;
+  padding: 5px 12px 8px; overflow: hidden; border-radius: 2px;
+  color: var(--wbs-ink, #e6eaee); font: 700 0.72rem/1.2 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  background:
+    var(--au-screw) left 7px top 5px / 12px 12px no-repeat,
+    var(--au-screw) right 7px top 5px / 12px 12px no-repeat,
+    var(--wbs-trim, linear-gradient(90deg, #fff 0%, #d2d6da 45%, #9ca2a8 55%, #e4e7ea 100%)) left top / 4px 100% no-repeat,
+    var(--wbs-trim, linear-gradient(90deg, #fff 0%, #d2d6da 45%, #9ca2a8 55%, #e4e7ea 100%)) right top / 4px 100% no-repeat,
+    var(--wbs-plate, linear-gradient(90deg, #383e44 0%, #2c3136 6%, #25292e 94%, #1d2024 100%));
+  border: 1px solid var(--wbs-edge, #0c0e10);
+}
+.au-title { flex: none; margin: 0; text-align: center; font: 800 0.75rem/1.3 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0.14em; }
+.au-body { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 5px; overflow: auto; padding: 1px 2px 3px; }
+.au-transport { grid-area: transport; }
+.au-modes { grid-area: modes; }
+.au-timeline { grid-area: timeline; }
+.au-panel.au-timeline { height: auto !important; }
+.au-event-list { grid-area: event-list; }
+.au-edit { grid-area: edit; }
+.au-takes { grid-area: takes; }
+/* The second row is as tall as AUTOMATION needs: the EDL gives no height of its own and takes that row's. */
+.au-event-list { contain: size; }
+.au-modes .au-body { flex: 0 1 auto; }
+
+#automation [hidden] { display: none !important; }
+.au-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; flex: none; }
+.au-panel .wbs-key { flex: 0 0 auto; height: var(--wbs-key); min-width: 2.2rem; padding: 0 6px; font-size: 0.66rem; }
+.au-panel .wbs-key:disabled { opacity: 0.45; cursor: default; }
+.au-legend, .au-name { color: var(--wbs-legend, #ea580c); font: 800 0.66rem ui-monospace, monospace; letter-spacing: 0.06em; white-space: nowrap; }
+
+/* ── screens: red dot matrix ── */
+.au-screen {
+  box-sizing: border-box; min-width: 0; border-radius: 2px; background: #060606; color: #ff3b2f;
+  font: 700 0.72rem/1.35 ui-monospace, "SF Mono", Menlo, Consolas, monospace; text-transform: uppercase;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+.au-screen.dm-name { max-width: 100%; flex: none; }
+input.au-screen { border: 0; padding: 3px 6px; user-select: text; -webkit-user-select: text; text-shadow: 0 0 3px rgba(255, 59, 47, 0.6); }
+input.au-screen::placeholder, .au-edl-input::placeholder { color: #a2483f; }
+input.au-screen:focus-visible { outline: 2px solid var(--focus-ring, #38bdf8); }
+input.au-screen[aria-invalid="true"], .au-edl-input[aria-invalid="true"] { color: #ffd400; }
+.au-unused { opacity: 0.4; }
+.au-message.au-alarm { animation: au-blink 1s steps(1, end) infinite; }
+.au-message.au-alarm svg { filter: hue-rotate(50deg) brightness(1.7); }
+@keyframes au-blink { 50% { opacity: 0.3; } }
+
+/* ── lamps ── */
+.au-lamp { display: inline-flex; align-items: center; gap: 4px; font: 800 0.6rem ui-monospace, monospace; letter-spacing: 0.04em; white-space: nowrap; }
+.au-transport .au-lamp::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #3a1512; box-shadow: 0 0 0 1px #000; }
+.au-transport .au-lamp[data-on="true"]::before { background: #4ade80; box-shadow: 0 0 6px #4ade80; }
+
+/* ── transport: one bar ── */
+.au-transport .au-body { flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 16px; overflow: visible; }
+.au-transport .au-title { display: none; }
+.au-transport { padding: 8px 26px; }
+.au-time-code.dm-name { width: 17rem; }
+.au-locate-field { width: 9rem; height: var(--wbs-key); }
+.au-cue.dm-name { width: 8rem; }
+.au-register[data-held="true"] { box-shadow: 0 0 0 1px #0c0e11, inset 0 -3px 0 var(--wbs-legend, #ea580c); }
+.au-panel .wbs-key.au-record { color: #ff6a5e; }
+.au-panel .wbs-key.au-record[aria-pressed="true"], .au-panel .wbs-key.au-abort[aria-pressed="true"] {
+  color: #fff; border-color: #fca5a5; background: linear-gradient(180deg, #f87171 0%, #dc2626 40%, #991b1b 100%); box-shadow: 0 0 8px rgba(248, 113, 113, 0.7);
+}
+
+/* ── automation modes ── */
+.au-target.dm-name, .au-modes .au-body > .au-target { width: calc(100% - 6px); }
+.au-mode-columns { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; flex: none; }
+.au-mode-column { display: flex; flex-direction: column; gap: 5px; min-width: 0; text-align: center; }
+.au-panel .au-mode-column .wbs-key, .au-mode-gap { width: 100%; min-width: 0; height: var(--wbs-key); flex: none; }
+.au-panel .au-mode-column .wbs-key { padding: 0 1px; }
+.au-mode-column .au-legend { font-size: 0.58rem; letter-spacing: 0; }
+.au-panel .wbs-key.au-mode-mixed { box-shadow: 0 0 0 1px #0c0e11, inset 0 -4px 0 #22c55e; }
+.au-set-all .au-legend { flex: 1 0 100%; }
+.au-safe-count.dm-name { width: 5.5rem; }
+.au-return.dm-name { width: 3.6rem; }
+.au-lamps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; flex: none; }
+.au-modes .au-lamp .au-screen { padding: 1px 5px; }
+
+/* ── timeline ── */
+.au-timeline .au-body {
+  overflow: hidden; padding: 0;
+  /* the lanes' colours come from the face's own lettering and silkscreen, so they read on every look */
+  --au-curve: var(--wbs-ink, #e6eaee); --au-block: color-mix(in srgb, var(--wbs-legend, #ea580c) 70%, transparent);
+  --au-note: var(--wbs-legend, #ea580c); --au-marker: var(--wbs-legend, #ea580c);
+  --au-line: color-mix(in srgb, var(--wbs-ink, #e6eaee) 28%, transparent);
+}
+.au-timeline-devices { flex: 1 0 100%; }
+.au-timeline-find { width: 12rem; height: var(--wbs-key); }
+.au-timeline-time.dm-name { align-self: center; padding: 3px; }
+.au-timeline-top, .au-timeline-scroll { border-top: 1px solid var(--wbs-edge, #0c0e10); }
+.au-timeline-head .au-screen.dm-name { width: calc(100% - 6px); }
+.au-timeline-head .wbs-key { font-size: 0.55rem; min-width: 0; padding: 0; }
+.au-timeline-empty.dm-name { align-self: center; width: min(32rem, 90%); margin: 8px 0; flex: none; }
+
+/* ── EDL ── */
+.au-event-list .au-body { overflow: hidden; }
+.au-edl { gap: 4px; flex: 1 1 0; min-height: 0; }
+.au-edl-field { display: flex; flex: 1 1 7rem; height: var(--wbs-key); }
+.au-edl-input { flex: 1; min-width: 0; width: 100%; border: 0; background: none; color: inherit; font: inherit; text-transform: uppercase; padding: 0 6px; user-select: text; -webkit-user-select: text; }
+.au-edl-count.dm-name { width: 7rem; }
+.au-panel .au-edl-devices .wbs-key { padding: 0 4px; min-width: 0; font-size: 0.6rem; }
+.au-edl-list { font-size: 0.66rem; outline-offset: -1px; }
+.au-edl-line { display: grid; grid-template-columns: 6ch 11ch 8ch minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 0.8fr) 0 6ch; gap: 0 0.7ch; align-items: center; padding: 0 4px; }
+.au-edl-line > span { overflow: hidden; text-overflow: ellipsis; }
+.au-edl-from { visibility: hidden; }
+.au-edl-number, .au-edl-pass { color: #b8453b; }
+.au-edl-ranged { background: rgba(255, 59, 47, 0.14); }
+.au-edl-current { box-shadow: inset 0 0 0 1px #ffd400; }
+.au-edl-line[aria-selected="true"] { background: #ff3b2f; color: #100; }
+.au-edl-line[aria-selected="true"] > span { color: #100; }
+
+/* ── edit ── */
+.au-edit .au-field .au-legend { width: 4rem; }
+.au-edit input.au-screen { flex: 1 1 6rem; width: 6rem; height: var(--wbs-key); }
+.au-edit .au-screen.dm-name { width: calc(100% - 6px); }
+.au-file { display: none; }
+
+/* ── takes ── */
+.au-takes label.au-field { display: flex; align-items: center; gap: 6px; flex: none; }
+.au-takes label .au-name { width: 5.5rem; flex: none; }
+.au-takes label input { flex: 1; width: 0; height: var(--wbs-key); }
+.au-state.dm-name { width: 9rem; }
+.au-list { display: flex; flex-wrap: wrap; gap: 3px; align-content: flex-start; flex: 1 1 1.9rem; min-height: 1.9rem; max-height: 8rem; overflow: auto; padding: 2px; background: rgba(0, 0, 0, 0.18); border-radius: 2px; }
+.au-panel .wbs-key.au-item { max-width: 100%; }
+
+/* A window too low for the whole of a column: each panel keeps its own scroll. */
+@media (min-width: 1200px) and (max-height: 1200px) {
+  #automation { grid-template-columns: 21rem minmax(0, 1fr) 32rem; }
+  #automation { --wbs-key: 1.3rem; }
+  .au-body { gap: 3px; }
+  .au-mode-column { gap: 3px; }
+}
+
+/* Narrower: one column, and the page scrolls. */
+@media (max-width: 1199px) {
+  html:has(#automation), body:has(#automation) { overflow: auto; height: auto; }
+  #automation {
+    height: auto; overflow: visible; grid-template-columns: minmax(0, 1fr); grid-template-rows: none;
+    grid-template-areas: "transport" "timeline" "modes" "event-list" "edit" "takes";
+  }
+  #automation > .au-timeline { height: 70vh; }
+  #automation > .au-event-list { height: 60vh; contain: none; }
+  .au-body { flex-basis: auto; }
+}

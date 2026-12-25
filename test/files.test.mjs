@@ -1,0 +1,58 @@
+/*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
+// node test/files.test.mjs
+import assert from 'node:assert/strict';
+import { snapshotEvents } from '../web/panels/takes.ts';
+import { exportFile, fileBase, fromDecisionList, timeCode, toCsv, toDecisionList, toMidi, toOtio, toText } from '../web/export/files.ts';
+
+const event = (number, time, value, was, more = {}) => ({ number, pass: number > 1 ? 1 : 0, time, value, was, from: 'page', ...more });
+const track = (device, id, control, kind, events, more = {}) =>
+  ({ key: `${device}/${id}/${control}`, address: { device, id, control }, kind, label: '', events, ...more });
+const take = {
+  format: 'wbs-automation', version: 1, project: 'Show', title: 'Act 1/2', comment: 'first', started: null, frameRate: 30, passes: 1,
+  tracks: [
+    track('console', 'CH007', 'fader', 'level', [event(1, 0, -10, -10), event(2, 1.5, -6.5, -10, { gesture: 3, over: 0.5 })], { label: '=KICK', unit: 'dB', minimum: -90, maximum: 10 }),
+    track('notes', 'NOTE.V1', 'note', 'note', [event(3, 2, 64, null, { over: 0.8 })])
+  ],
+  markers: [{ time: 1, label: 'VERSE, "A"' }], sets: { DRUMS: ['CH007'] }
+};
+
+assert.deepEqual(fromDecisionList(toDecisionList(take)), take, 'the edit decision list comes back as it went');
+assert.equal(timeCode(3661.5, 30), '01:01:01:15');
+assert.equal(fileBase(take, 2), 'Show - Act 1 2 v2');
+assert.equal(exportFile('edl', take).name, 'Show - Act 1 2.edl.jsonl');
+assert.match(toCsv(take), /,'=KICK,/);
+assert.match(toCsv(take), /00:00:01:15/);
+assert.equal(JSON.parse(toOtio(take)).tracks.markers[0].marked_range.start_time.value, 30);
+assert.match(toText(take), /000002 {2}00:00:01:15 {2}CH007 +FADER +-10 > -6\.5 dB {2}"=KICK"/);
+
+const midi = toMidi(take);
+assert.equal(new TextDecoder().decode(midi.slice(0, 4)), 'MThd');
+let offset = 14, chunks = 0;
+while (offset < midi.length) {
+  assert.equal(new TextDecoder().decode(midi.slice(offset, offset + 4)), 'MTrk');
+  offset += 8 + new DataView(midi.buffer).getUint32(offset + 4);
+  chunks += 1;
+}
+assert.equal(offset, midi.length);
+assert.equal(chunks, midi[11]);
+assert.equal(chunks, 3);
+assert.ok(midi.join(',').includes('144,64,90'), 'the note is on');
+
+const lines = toDecisionList(take).trim().split('\n');
+const changedLine = (place, change) => lines.map((line, at) => at === place ? JSON.stringify({ ...JSON.parse(line), ...change }) : line).join('\n');
+assert.throws(() => fromDecisionList(''), /empty/);
+assert.throws(() => fromDecisionList('not json'), /line 1/);
+assert.throws(() => fromDecisionList(changedLine(0, { version: 2 })), /version/);
+assert.throws(() => fromDecisionList(changedLine(2, { value: { deep: 1 } })), /line 3/);
+assert.throws(() => fromDecisionList(changedLine(2, { device: 'toaster' })), /device/);
+assert.throws(() => fromDecisionList(changedLine(2, { id: 'CH999' })), /does not name/);
+const talk = track('intercom', 'STN01', 'talk', 'switch', [event(1, 0, false, false)], { momentary: false });
+assert.equal(fromDecisionList(toDecisionList({ ...take, tracks: [talk] })).tracks[0].momentary, true, 'a talk key stays momentary');
+const snapshots = [{ number: 1, name: 'INTRO', saved_at: 10 }, { number: 2, name: 'SONG', saved_at: 11 }];
+const tapBefore = { snapshots, cues: [], cue: 0, recall: null };
+const happened = (after) => snapshotEvents(tapBefore, { ...tapBefore, ...after }).map((change) => `${change.address.control} ${change.value}`);
+assert.deepEqual(happened({}), []);
+assert.deepEqual(happened({ recall: { sequence: 5, number: 2, fade_seconds: 1 } }), ['recall 2 SONG']);
+assert.deepEqual(happened({ snapshots: [{ number: 1, name: 'OPEN', saved_at: 10 }, { number: 3, name: 'END', saved_at: 12 }] }),
+  ['rename 1 OPEN', 'store 3 END', 'delete 2 SONG']);
+console.log('files.test: all pass');
