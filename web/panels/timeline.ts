@@ -334,7 +334,7 @@ function mount(host: HTMLElement, context: Context): () => void {
     if (change('paste a block', (tracks) => { pasteClip(tracks, held, keys, held.ranged ? selection.from : 0, currentPass()); })) say(`PASTED ${keys.length}`);
   }
 
-  /** Moves (or, with Alt, copies) the selected block by some seconds and some rows. */
+  /** Moves (or, with the alternate key held, copies) the selected block by some seconds and some rows. */
   function moveBlock(block: Extract<Gesture, { type: 'block' }>): void {
     const keys = chosenKeys();
     const { from, to } = selection;
