@@ -212,6 +212,10 @@ lights them. Both must run in the same browser, and the editor must be open.
 | SPROCKETS of the Audio Tap | while it is locked and rolling |
 | The page clock | at all other times |
 
+**Two or more windows** (same browser) share one time code. The window in which you last used RUN, STOP, RECORD,
+LOCATE or an edit **leads**: it alone plays to the controls and records. The others follow its time and receive its take
+when a pass is closed or an edit is made. Using one of them gives it the lead.
+
 RUN, STOP and LOCATE belong to the editor; they are never sent to the Tap. Time does not run backwards by itself: a
 small step back of SPROCKETS holds the time, a large one is not followed. A locate closes the open pass and keeps it.
 

@@ -8,6 +8,7 @@ import { tapBase } from '../../src/core/tap-base';
 import type { Context, Panel, Source } from './model';
 import { createStore } from './store';
 import { linkStrips } from './strips';
+import { linkWindows } from './link';
 import { createClock } from './clock';
 import { createPlayer } from './player';
 import { consoleSource } from './sources/console';
@@ -25,9 +26,11 @@ import { takesPanel } from './panels/takes';
 followLook();
 const tap = tapBase();
 const store = createStore();
-const clock = createClock(tap);
+const link = linkWindows(createClock(tap), store, new BroadcastChannel('xtm.automation.windows'));
+const clock = link.clock;
 const sources: Source[] = [consoleSource(tap), routingSource(tap), intercomSource(tap), statebaseSource(tap), notesSource(tap)];
 const player = createPlayer(store, clock, sources);
+link.join(player);
 const listeners = new Set<() => void>();
 const context: Context = {
   store, clock, player, sources, tap,
@@ -57,9 +60,12 @@ setInterval(linkStrips(store, player, localStorage), 250);
 
 /** The page goes: the pass is kept, and every key this page holds down is let go. */
 window.addEventListener('pagehide', () => {
+  /* A window that follows goes silently: it must not stop the one that leads. */
+  if (!link.leading) link.leave();
   player.halt();
+  link.leave();
   for (const source of sources) source.stop();
   store.flush();
 });
 /** Back out of the browser's page cache: listen again. */
-window.addEventListener('pageshow', (event) => { if (event.persisted) startSources(); });
+window.addEventListener('pageshow', (event) => { if (event.persisted) { link.back(); startSources(); } });

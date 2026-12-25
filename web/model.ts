@@ -147,6 +147,8 @@ export interface Player {
   writing(key: string): boolean;
   /** Seconds a released TOUCH control takes to go back. */
   returnSeconds: number;
+  /** True while another window leads: nothing is played to the controls and nothing is recorded. */
+  following: boolean;
   /** Momentary talk keys are replayed only when true. */
   talkArmed: boolean;
   /** 'absolute': a trimmed control goes back to the recording. 'relative': the offset is kept and carried on. */

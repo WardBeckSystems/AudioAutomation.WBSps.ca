@@ -195,6 +195,7 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
 
   /** Moves every control to where the take says it is. */
   const follow = (): void => {
+    if (player.following) return;
     const time = clock.time;
     for (const { key } of store.tracks()) {
       const ramp = ramps.get(key);
@@ -351,6 +352,7 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
       tell();
     },
     offsetType: 'absolute',
+    following: false,
     safes: new Safes(),
     mode,
     writing: (key) => writers.has(key),
@@ -379,7 +381,8 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
     incoming(change) {
       const key = trackKey(change.address);
       seen.set(key, change);
-      if (change.from === 'playback') {
+      /* A window that follows only keeps itself informed. */
+      if (change.from === 'playback' || player.following) {
         known.set(key, change.value);
         return;
       }

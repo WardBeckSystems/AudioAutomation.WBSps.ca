@@ -197,3 +197,5 @@ The POST headers of the statebase source carry `X-WBS-Client: automation` once t
 | `au.notes.flow` | the flow the note finder hears |
 | `xtm.automation.channels.v1` | the strip keys: `touch`, `latch`, `off`, `safe` for each channel |
 | `xtm.look.worn` | the look the console wears |
+
+Windows talk on the `BroadcastChannel` `xtm.automation.windows` (`web/link.ts`): `hello`, `lead`, `clock`, `take`.
