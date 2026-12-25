@@ -27,7 +27,9 @@ body:has(#automation) { background: var(--wbs-bay-bg, #0c0d0f); }
   background:
     var(--au-screw) left 7px top 5px / 12px 12px no-repeat,
     var(--au-screw) right 7px top 5px / 12px 12px no-repeat,
+    var(--wbs-seam, linear-gradient(#000 0 0)) left top / var(--wbs-seam-width, 1px) 100% no-repeat,
     var(--wbs-trim, linear-gradient(90deg, #fff 0%, #d2d6da 45%, #9ca2a8 55%, #e4e7ea 100%)) left top / 2.5px 100% no-repeat,
+    var(--wbs-seam, linear-gradient(#000 0 0)) right top / var(--wbs-seam-width, 1px) 100% no-repeat,
     var(--wbs-trim, linear-gradient(90deg, #fff 0%, #d2d6da 45%, #9ca2a8 55%, #e4e7ea 100%)) right top / 2.5px 100% no-repeat,
     var(--wbs-plate, linear-gradient(90deg, #383e44 0%, #2c3136 6%, #25292e 94%, #1d2024 100%));
   border: 1px solid var(--wbs-edge, #0c0e10);
