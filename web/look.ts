@@ -11,20 +11,16 @@ import '../../css/themes/mccurdy-ca.css';
 import '../../css/themes/mccurdy-com.css';
 import '../../css/themes/wbs-uk.css';
 import '../../css/themes/leitch.css';
-import '../../css/themes/norcy.css';
 import '../../css/themes/wireframe.css';
-import '../../css/themes/blueprint.css';
 import '../../css/themes/autocad.css';
-import '../../css/themes/winamp.css';
 import { lookOf } from '../../src/core/looks';
 
 /** The classes on <body> for each look, as index.html applyMode puts them (an overlay look wears its base too). */
 const CLASSES: Record<string, string[]> = {
   'wbs-ca': ['theme-wbs-ca'], 'wbs-dark': ['theme-wbs-dark'], mxl: ['theme-mxl'], apk: ['theme-apk'],
   'mccurdy-dark': ['theme-mccurdy-dark'], 'mccurdy-light': ['theme-mccurdy'], 'wbs-uk': ['theme-wbs-uk'],
-  leitch: ['theme-leitch'], norcy: ['theme-norcy'], wireframe: ['theme-wireframe', 'theme-wbs-ca'],
-  blueprint: ['theme-blueprint', 'theme-wbs-dark'], autocad: ['theme-autocad', 'theme-wbs-dark'],
-  winamp: ['theme-winamp', 'theme-wbs-dark']
+  leitch: ['theme-leitch'], wireframe: ['theme-wireframe', 'theme-wbs-ca'],
+  autocad: ['theme-autocad', 'theme-wbs-dark']
 };
 const DOMAINS: [RegExp, string][] = [
   [/(^|\.)mediaexchangelayer\.com$/i, 'mxl'],
