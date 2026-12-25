@@ -252,9 +252,6 @@ function mount(host: HTMLElement, context: Context): () => void {
   const drawKey = key('DRAW', 'Drag along a lane to draw a level or paint a switch', () => setDrawing(true));
   const followKey = key('FOLLOW', 'Keep the playhead in sight while time runs', () => { follow = !follow; lastRunningTime = -1; schedule(); });
   tools.append(devices, find, selectKey, drawKey,
-    key('−', 'Zoom out (also Control and the wheel)', () => zoom(width / 2, 1 / 1.5)),
-    key('+', 'Zoom in (also Control and the wheel)', () => zoom(width / 2, 1.5)),
-    key('FIT', 'Show the whole take', () => { view = { start: 0, scale: clamp(width / endOfTake(), MINIMUM_SCALE, MAXIMUM_SCALE) }; schedule(); }),
     followKey,
     key('HOME', 'Go to the top of the take, time code 00:00:00:00 (Home)', () => { clock.locate(0); view = { ...view, start: 0 }; schedule(); }),
     key('IN', 'Loop start at the playhead (I)', () => loopIn()),
@@ -280,10 +277,18 @@ function mount(host: HTMLElement, context: Context): () => void {
   scroller.append(spacer);
 
   const empty = element('div', 'au-screen au-timeline-empty');
-  const pan = element('div', 'au-timeline-pan', `overflow-x:scroll;overflow-y:hidden;flex:none;margin-left:${HEADER_WIDTH}px`);
+  const pan = element('div', 'au-timeline-pan', `overflow-x:scroll;overflow-y:hidden;flex:1;min-width:0`);
   const panSpacer = element('div', '', 'height:1px');
   pan.append(panSpacer);
-  root.append(tools, top, empty, scroller, pan);
+  /* The zoom keys stand at the foot, beside the scroll bar (user, 2026-12-25). */
+  const foot = element('div', 'au-timeline-foot', 'display:flex;flex:none;align-items:center');
+  const zooming = element('div', 'au-row au-timeline-zoom', `display:flex;gap:3px;flex:none;width:${HEADER_WIDTH}px;justify-content:flex-end;box-sizing:border-box;padding-right:4px`);
+  zooming.append(
+    key('−', 'Zoom out (also Control and the wheel)', () => zoom(width / 2, 1 / 1.5)),
+    key('+', 'Zoom in (also Control and the wheel)', () => zoom(width / 2, 1.5)),
+    key('FIT', 'Show the whole take', () => { view = { start: 0, scale: clamp(width / endOfTake(), MINIMUM_SCALE, MAXIMUM_SCALE) }; schedule(); }));
+  foot.append(zooming, pan);
+  root.append(tools, top, empty, scroller, foot);
   host.append(root);
 
   const endOfTake = (): number => {
