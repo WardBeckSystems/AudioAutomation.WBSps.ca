@@ -2,6 +2,7 @@
 /** TRANSPORT: the bar at the top. Time code, record, run, stop, abort, locate, cue markers, time registers, local zero,
  *  frame rate, undo and redo, the note listening key and the source lamps. */
 import type { Context, Marker, Panel } from '../model';
+import { generateTimeCode } from '../mtc.ts';
 import { FRAME_RATES, REGISTER_COUNT, emptyRegisters, fromLocalTime, parseTimeCode, recallRegister, storeRegister, toLocalTime } from '../clock.ts';
 import type { TimeRegisters } from '../clock.ts';
 import { noteListening, setNoteListening } from '../sources/notes.ts';
@@ -61,6 +62,8 @@ function mount(host: HTMLElement, context: Context): () => void {
       ${key('undo', 'UNDO', 'Undo (Control+Z)')}
       ${key('redo', 'REDO', 'Redo (Control+Shift+Z)')}
       ${key('notes', 'NOTES', 'Listen for notes in the audio')}
+      ${key('time-code', 'MTC OUT', 'Send MIDI Time Code from this clock, so that other machines follow it')}
+      <select class="au-screen au-time-code" aria-label="MIDI output for the time code" hidden></select>
     </div>
     <div class="au-row au-sources"></div>`;
 
@@ -228,6 +231,7 @@ function mount(host: HTMLElement, context: Context): () => void {
     },
     undo: () => history('undo'),
     redo: () => history('redo'),
+    'time-code': () => void openTimeCode(),
     notes: () => {
       // The answer is the name of the audio heard, or the fault: it goes on the key's tooltip.
       void setNoteListening(!noteListening()).then((heard) => {
@@ -235,6 +239,36 @@ function mount(host: HTMLElement, context: Context): () => void {
         draw();
       });
     }
+  };
+
+  /* The MTC OUT key asks the browser for a MIDI (Musical Instrument Digital Interface) connection, then the list picks the output. No output is picked by itself. */
+  const outputs = host.querySelector<HTMLSelectElement>('.au-time-code')!;
+  let midi: MIDIAccess | undefined;
+  let stopTimeCode: (() => void) | undefined;
+  const listOutputs = (): void => {
+    const chosen = outputs.value;
+    outputs.replaceChildren(new Option('PICK A MIDI OUTPUT', ''), ...[...(midi?.outputs.values() ?? [])].map((port) => new Option(port.name ?? port.id, port.id)));
+    outputs.value = chosen;
+    if (outputs.value !== chosen) { outputs.value = ''; pickOutput(); }
+  };
+  const pickOutput = (): void => {
+    stopTimeCode?.();
+    const port = midi?.outputs.get(outputs.value);
+    stopTimeCode = port ? generateTimeCode(clock, port) : undefined;
+    press(button('time-code'), !!port);
+  };
+  outputs.addEventListener('change', pickOutput);
+  const openTimeCode = async (): Promise<void> => {
+    if (!outputs.hidden) { outputs.hidden = true; outputs.value = ''; pickOutput(); return; }
+    try {
+      midi ??= await navigator.requestMIDIAccess({ sysex: true });
+    } catch {
+      button('time-code').title = 'This browser gave no MIDI: allow it for this page';
+      return;
+    }
+    midi.onstatechange = listOutputs;
+    listOutputs();
+    outputs.hidden = false;
   };
 
   const clicked = (event: MouseEvent) => {
@@ -274,6 +308,7 @@ function mount(host: HTMLElement, context: Context): () => void {
   draw();
 
   return () => {
+    stopTimeCode?.();
     stopClock();
     stopStore();
     stopPlayer();

@@ -7,6 +7,7 @@
 import type { AutomationEvent, Context, ControlKind, Panel, Track, Value } from '../model';
 import { clearRange, copyClip, pasteClip, type Clip } from '../edit.ts';
 import { familyOf, inChannelOrder, type Family } from '../order.ts';
+import { createLoop } from '../loop.ts';
 
 /* ── arithmetic, without a page ─────────────────────────────────────────────────────────────────────────────────── */
 
@@ -228,6 +229,16 @@ function mount(host: HTMLElement, context: Context): () => void {
   /** How long the scroll bar's track is, in seconds, and when a hand last moved it. */
   let reach = 0;
   let pannedAt = -Infinity;
+  const loop = createLoop(clock);
+  const loopIn = (): void => { loop.setIn(clock.time); schedule(); };
+  const loopOut = (): void => { loop.setOut(clock.time); schedule(); };
+  /** LOOP on with no points set takes the selected range. */
+  const loopSwitch = (): void => {
+    if (!loop.on && !loop.ready && selection.to > selection.from) { loop.setIn(selection.from); loop.setOut(selection.to); }
+    loop.on = !loop.on;
+    schedule();
+  };
+  const loopKey = key('LOOP', 'Play from IN to OUT again and again; with no points, the selected range (L)', () => loopSwitch());
 
   const root = element('div', 'au-timeline', 'display:flex;flex-direction:column;height:100%;min-height:0;min-width:0');
   const tools = element('div', 'au-row au-timeline-tools', 'display:flex;flex-wrap:wrap;gap:3px;flex:none');
@@ -246,6 +257,9 @@ function mount(host: HTMLElement, context: Context): () => void {
     key('FIT', 'Show the whole take', () => { view = { start: 0, scale: clamp(width / endOfTake(), MINIMUM_SCALE, MAXIMUM_SCALE) }; schedule(); }),
     followKey,
     key('HOME', 'Go to the top of the take, time code 00:00:00:00 (Home)', () => { clock.locate(0); view = { ...view, start: 0 }; schedule(); }),
+    key('IN', 'Loop start at the playhead (I)', () => loopIn()),
+    key('OUT', 'Loop end at the playhead (O)', () => loopOut()),
+    loopKey,
     key('CUT', 'Take the selected block out and keep it (Control and X)', () => cut()),
     key('COPY', 'Keep a copy of the selected block; with no range, of the whole tracks (Control and C)', () => copyBlock()),
     key('PASTE', 'Lay the kept block on the selected tracks at the clicked time (Control and V)', () => paste()));
@@ -365,7 +379,11 @@ function mount(host: HTMLElement, context: Context): () => void {
       schedule();
       return;
     }
-    if (!(event.ctrlKey || event.metaKey)) return;
+    if (!(event.ctrlKey || event.metaKey)) {
+      const point = event.altKey ? undefined : { i: loopIn, o: loopOut, l: loopSwitch }[event.key.toLowerCase()];
+      if (point) { event.preventDefault(); point(); }
+      return;
+    }
     const act = { x: cut, c: copyBlock, v: paste }[event.key.toLowerCase()];
     if (!act) return;
     event.preventDefault();
@@ -611,6 +629,7 @@ function mount(host: HTMLElement, context: Context): () => void {
       });
     }
     for (const marker of store.take().markers) paintLine(paint, marker.time, height, colours.marker);
+    for (const point of [loop.from, loop.to]) if (point !== null) paintLine(paint, point, height, colours.marker);
     paintLine(paint, clock.time, height, colours.head, 2);
   }
 
@@ -624,6 +643,17 @@ function mount(host: HTMLElement, context: Context): () => void {
       paint.fillStyle = colours.select;
       paint.fillRect(timeToAcross(view, selection.from), 0, (selection.to - selection.from) * view.scale, RULER_HEIGHT);
       paint.globalAlpha = 1;
+    }
+    /* The loop: a band along the foot of the ruler, with a post at each point. */
+    if (loop.ready && loop.on) {
+      paint.fillStyle = colours.marker;
+      paint.fillRect(timeToAcross(view, loop.from!), RULER_HEIGHT - 6, (loop.to! - loop.from!) * view.scale, 6);
+    }
+    for (const [point, lettering] of [[loop.from, 'IN'], [loop.to, 'OUT']] as const) {
+      if (point === null) continue;
+      paintLine(paint, point, RULER_HEIGHT, colours.marker, 3);
+      paint.fillStyle = colours.marker;
+      paint.fillText(lettering, timeToAcross(view, point) + (lettering === 'IN' ? 5 : -26), RULER_HEIGHT - 10);
     }
     const step = tickStep(view.scale);
     for (let time = Math.floor(view.start / step) * step; time <= acrossToTime(view, width); time += step) {
@@ -657,6 +687,7 @@ function mount(host: HTMLElement, context: Context): () => void {
     setState(selectKey, 'aria-pressed', String(!drawing));
     setState(drawKey, 'aria-pressed', String(drawing));
     setState(followKey, 'aria-pressed', String(follow));
+    setState(loopKey, 'aria-pressed', String(loop.on));
     lanes.style.touchAction = drawing ? 'none' : 'pan-y';
     lanes.style.cursor = drawing ? 'crosshair' : 'default';
 
@@ -912,6 +943,7 @@ function mount(host: HTMLElement, context: Context): () => void {
   return () => {
     for (const stop of stops) stop();
     document.removeEventListener('keydown', onKeyboard);
+    loop.stop();
     resize.disconnect();
     looks.disconnect();
     cancelAnimationFrame(pending);

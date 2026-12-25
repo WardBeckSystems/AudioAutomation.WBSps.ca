@@ -7,6 +7,7 @@ import { dotScreens } from './dots';
 import { tapBase } from '../../src/core/tap-base';
 import type { Context, Panel, Source } from './model';
 import { createStore } from './store';
+import { linkStrips } from './strips';
 import { createClock } from './clock';
 import { createPlayer } from './player';
 import { consoleSource } from './sources/console';
@@ -52,6 +53,7 @@ const startSources = (): void => {
   for (const source of sources) source.start((change) => player.incoming(change));
 };
 startSources();
+setInterval(linkStrips(store, player, localStorage), 250);
 
 /** The page goes: the pass is kept, and every key this page holds down is let go. */
 window.addEventListener('pagehide', () => {

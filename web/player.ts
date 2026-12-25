@@ -27,6 +27,8 @@ const QUIET_SECONDS = 0.5;
 const ECHO_SECONDS = 2;
 /** A step of the clock longer than this, or any step backward, is a locate. */
 const LOCATE_SECONDS = 2;
+/** Points of one touch that are no further apart than this are joined by a straight line in playback. */
+const GLIDE_SECONDS = 0.5;
 const EVERY_GROUP: readonly ModeGroup[] = ['large-fader', 'large-cut', 'small-fader', 'small-cut', 'soft-switch'];
 const hasTouch = (group: ModeGroup): boolean => group !== 'small-fader' && group !== 'soft-switch';
 
@@ -176,13 +178,28 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
     if (value !== undefined && drivable(key) && !same(known.get(key), value)) send(key, value);
   };
 
+  /**
+   * A level on its way between two points of one touch. Why: the points are taken ten times a second, and playback that
+   * jumped from one to the next moved the fader in visible steps.
+   */
+  const glided = (key: string, time: number, value: Value | undefined): Value | undefined => {
+    const events = inPass ? before.get(key) : store.track(key)?.events;
+    if (typeof value !== 'number' || !events || description(key)?.kind !== 'level') return value;
+    const later = events.findIndex((event) => event.time > time);
+    if (later < 2) return value;
+    const here = events[later - 1]!;
+    const next = events[later]!;
+    if (typeof next.value !== 'number' || next.over || next.gesture === undefined || next.gesture !== here.gesture || next.time - here.time > GLIDE_SECONDS) return value;
+    return limited(key, value + (next.value - value) * Math.max(0, time - here.time) / (next.time - here.time));
+  };
+
   /** Moves every control to where the take says it is. */
   const follow = (): void => {
     const time = clock.time;
     for (const { key } of store.tracks()) {
       const ramp = ramps.get(key);
       if (!ramp) {
-        drive(key, withOffset(key, recorded(key, time)));
+        drive(key, withOffset(key, glided(key, time, recorded(key, time))));
         continue;
       }
       const progress = returnSeconds > 0 ? (time - ramp.start) / returnSeconds : 1;

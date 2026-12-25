@@ -109,7 +109,7 @@ input.au-screen[aria-invalid="true"], .au-edl-input[aria-invalid="true"] { color
 }
 /* One colour for each family of control. */
 .au-timeline .au-body {
-  --au-kind-fader: #e6eaee; --au-kind-key: #22c55e; --au-kind-pan: #facc15; --au-kind-eq: #38bdf8;
+  --au-kind-fader: var(--wbs-ink, #e6eaee); --au-kind-key: #22c55e; --au-kind-pan: #facc15; --au-kind-eq: #38bdf8;
   --au-kind-dynamics: #c084fc; --au-kind-send: #f472b6; --au-kind-note: #fb923c; --au-kind-other: #94a3b8;
 }
 .au-timeline-devices { flex: 1 0 100%; }
@@ -183,3 +183,6 @@ input.au-screen[aria-invalid="true"], .au-edl-input[aria-invalid="true"] { color
 .au-edl-line[data-family="send"] > :nth-child(5) { color: #f472b6; }
 .au-edl-line[data-family="note"] > :nth-child(5) { color: #fb923c; }
 .au-edl-line[aria-selected="true"] > :nth-child(5) { color: #100; }
+
+.au-time-code { height: var(--wbs-key); max-width: 16rem; }
+.au-time-code[hidden] { display: none; }

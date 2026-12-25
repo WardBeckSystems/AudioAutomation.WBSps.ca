@@ -1,7 +1,7 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
  * The look of the page: the one the XTM (Ward-Beck XTM console) wears, chosen as its index.html chooses it
- * (?theme=, ?mode=, ?console= or #look, then the domain, then the last look kept in this browser).
+ * (?theme=, ?mode=, ?console= or #look, then the look the console wears now, then the domain, then the last look kept in this browser).
  */
 import '../../css/themes/wbs-ca.css';
 import '../../css/themes/wbs-com.css';
@@ -43,6 +43,9 @@ export function chosenLook(): string {
   const query = new URLSearchParams(location.search);
   const linked = lookOf(query.get('mode') || query.get('console') || query.get('theme') || location.hash.slice(1));
   if (linked) return linked;
+  /* The look the console wears now (user, 2026-12-25: "the automation should use the same theme as the rest of the console"). */
+  const worn = lookOf(kept('xtm.look.worn'));
+  if (worn) return worn;
   const saved = lookOf(kept('xtm.mode'));
   if (saved && /(^|\.)wbsps\.ca$/i.test(location.hostname)) return saved;
   const domain = DOMAINS.find(([pattern]) => pattern.test(location.hostname));
@@ -63,5 +66,5 @@ function wear(): void {
 export function followLook(): void {
   wear();
   window.addEventListener('hashchange', wear);
-  window.addEventListener('storage', (event) => { if (event.key === 'xtm.mode' || event.key === 'xtm.leitch.plate') wear(); });
+  window.addEventListener('storage', (event) => { if (event.key === 'xtm.look.worn' || event.key === 'xtm.mode' || event.key === 'xtm.leitch.plate') wear(); });
 }
