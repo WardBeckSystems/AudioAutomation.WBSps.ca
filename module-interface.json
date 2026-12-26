@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "interfaceVersion": 1,
+  "path": "AudioAutomation.WBSps.ca",
+  "shell": {
+    "repository": "https://github.com/WardBeckSystems/XTM.WBSps.ca.git",
+    "commit": "a9f051b65b3c317d087279e534c4ec13c90a34f0"
+  },
+  "takes": {
+    "shell": [
+      "css/themes/apk.css",
+      "css/themes/autocad.css",
+      "css/themes/leitch.css",
+      "css/themes/mccurdy-ca.css",
+      "css/themes/mccurdy-com.css",
+      "css/themes/mxl.css",
+      "css/themes/wbs-ca.css",
+      "css/themes/wbs-com.css",
+      "css/themes/wbs-uk.css",
+      "css/themes/wireframe.css",
+      "css/xtm.css",
+      "src/core/looks",
+      "src/core/tap-base",
+      "src/views/xtm/lib/dot-name"
+    ],
+    "otherModules": [
+      "Scanalyzers.WBSps.ca/web/engine",
+      "Scanalyzers.WBSps.ca/web/worker.ts"
+    ],
+    "packages": [
+      "automation.html"
+    ],
+    "audioTapWorkspace": [],
+    "gitCrates": [],
+    "outside": []
+  },
+  "selfContained": false,
+  "notYet": [
+    "imports other modules: Scanalyzers.WBSps.ca",
+    "has no tests (test/module-test.json)"
+  ]
+}
