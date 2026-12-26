@@ -8,6 +8,7 @@
 import { exportFile, fileBase, fromDecisionList } from '../export/files.ts';
 import type { ExportKind } from '../export/files';
 import type { Context, Panel, TakeFile } from '../model';
+import { ask } from '../../../src/app/ask';
 
 interface Saved { project: string; title: string; version: number; saved: number; file: TakeFile }
 type Name = [project: string, title: string, version: number];
@@ -149,9 +150,9 @@ function mount(host: HTMLElement, context: Context): () => void {
   };
 
   /** True when the take in hand may be thrown away. */
-  const mayLeave = (): boolean => {
+  const mayLeave = async (): Promise<boolean> => {
     if (store.passOpen) { say('HALT FIRST', 'A write pass is open'); return false; }
-    return !unsaved() || window.confirm('This take is not saved. Leave it?');
+    return !unsaved() || ask('This take is not saved. Leave it?', 'LEAVE IT');
   };
   const show = (file: TakeFile, its: number): void => {
     store.load(file);
@@ -164,7 +165,7 @@ function mount(host: HTMLElement, context: Context): () => void {
   };
 
   const load = async (name: Name): Promise<void> => {
-    if (!mayLeave()) return;
+    if (!(await mayLeave())) return;
     try {
       const record = await readSaved(name);
       if (!record || !alive) return;
@@ -187,8 +188,8 @@ function mount(host: HTMLElement, context: Context): () => void {
     } catch (error) { failed('NOT SAVED', error); }
   };
 
-  const newTake = (): void => {
-    if (!mayLeave()) return;
+  const newTake = async (): Promise<void> => {
+    if (!(await mayLeave()) || !alive) return;
     const { project } = store.take();
     show({
       format: 'wbs-automation', version: 1, project, title: '', comment: '', started: null,
@@ -212,7 +213,7 @@ function mount(host: HTMLElement, context: Context): () => void {
     const picker = input('file');
     const picked = picker.files?.[0];
     picker.value = '';
-    if (!picked || !mayLeave()) return;
+    if (!picked || !(await mayLeave())) return;
     try {
       if (picked.size > 64 * 1024 * 1024) throw new Error('the file is too large');
       const file = fromDecisionList(await picked.text());

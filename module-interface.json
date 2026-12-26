@@ -4,7 +4,7 @@
   "path": "AudioAutomation.WBSps.ca",
   "shell": {
     "repository": "https://github.com/WardBeckSystems/XTM.WBSps.ca.git",
-    "commit": "a9f051b65b3c317d087279e534c4ec13c90a34f0"
+    "commit": "68160fcf43cb08d4e4d8f3a2211cd51bd8cf2bed"
   },
   "takes": {
     "shell": [
@@ -19,6 +19,7 @@
       "css/themes/wbs-uk.css",
       "css/themes/wireframe.css",
       "css/xtm.css",
+      "src/app/ask",
       "src/core/looks",
       "src/core/tap-base",
       "src/views/xtm/lib/dot-name"
