@@ -22,6 +22,7 @@ import { timelinePanel } from './panels/timeline';
 import { eventListPanel } from './panels/event-list';
 import { editPanel } from './panels/edit';
 import { takesPanel } from './panels/takes';
+import { snapshotsPanel } from './panels/snapshots';
 
 /* the page's own rules in automation.css hang from this name, not from :has(), which restyles a whole page (#76) */
 document.documentElement.id = 'automationPage';
@@ -41,16 +42,18 @@ const context: Context = {
   onSelect: (listener) => { listeners.add(listener); return () => listeners.delete(listener); }
 };
 
-/** Each panel in its place (automation.css names the areas). */
-const panels: Panel[] = [transportPanel, modesPanel, timelinePanel, eventListPanel, editPanel, takesPanel];
+/** Each panel is a module face in its place (XTM (Ward-Beck XTM console) docs/MODULE-CONTRACT.md; automation.css names the areas). */
+const panels: Panel[] = [transportPanel, modesPanel, timelinePanel, eventListPanel, editPanel, takesPanel, snapshotsPanel];
 const root = document.getElementById('automation')!;
 dotScreens(root);
 for (const panel of panels) {
   const section = document.createElement('section');
-  section.className = `au-panel au-${panel.id}`;
-  section.setAttribute('aria-label', panel.title);
-  section.innerHTML = '<h2 class="au-title"></h2><div class="au-body"></div>';
-  section.querySelector('h2')!.textContent = panel.title;
+  section.className = `wbs-mod au-panel au-${panel.id}`;
+  section.setAttribute('aria-label', `${panel.model} ${panel.title}`);
+  /* the brand at the top left is the look's own (--mod-brand); the name stands at the foot, beside the screw */
+  section.innerHTML = '<div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span></span></div><div class="au-body"></div><div class="wbs-mod-does"></div>';
+  section.querySelector('.wbs-mod-top > span:last-child')!.textContent = panel.model;
+  section.querySelector('.wbs-mod-does')!.textContent = panel.title;
   root.append(section);
   panel.mount(section.querySelector<HTMLElement>('.au-body')!, context);
 }

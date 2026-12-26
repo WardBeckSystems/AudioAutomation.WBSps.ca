@@ -1,7 +1,7 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 // node test/files.test.mjs
 import assert from 'node:assert/strict';
-import { snapshotEvents } from '../web/panels/takes.ts';
+import { snapshotEvents } from '../web/panels/snapshots.ts';
 import { exportFile, fileBase, fromDecisionList, timeCode, toCsv, toDecisionList, toMidi, toOtio, toText } from '../web/export/files.ts';
 
 const event = (number, time, value, was, more = {}) => ({ number, pass: number > 1 ? 1 : 0, time, value, was, from: 'page', ...more });

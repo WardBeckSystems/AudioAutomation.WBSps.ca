@@ -6,36 +6,28 @@ html#automationPage { font-size: clamp(16px, 0.4vw + 8.3px, 23px); }
 html#automationPage body { background: var(--wbs-bay-bg, #0c0d0f); }
 
 #automation {
-  --wbs-key: 1.5rem;
+  --au-key: 1.5rem;
   --au-gap: 4px;
   width: 100vw; height: 100vh; height: 100dvh; box-sizing: border-box; padding: var(--au-gap);
   display: grid; gap: var(--au-gap); overflow: hidden;
-  grid-template-columns: 22rem minmax(0, 1fr) 33rem;
+  grid-template-columns: 22rem minmax(0, 1fr) 16.5rem 16.5rem;
   grid-template-rows: auto minmax(0, auto) minmax(0, 1fr);
   grid-template-areas:
-    "transport transport transport"
-    "modes timeline event-list"
-    "edit timeline takes";
+    "transport transport transport transport"
+    "modes timeline event-list event-list"
+    "edit timeline takes snapshots";
 }
 
-/* ── the panel faces ── */
-.au-panel {
-  --au-screw: var(--wbs-screw) ;
-  min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; box-sizing: border-box;
-  padding: 5px 12px 8px; overflow: hidden; border-radius: 2px;
-  color: var(--wbs-ink, #e6eaee); font: 700 0.72rem/1.2 'Helvetica Neue', Helvetica, Arial, sans-serif;
-  background:
-    var(--au-screw) left 7px top 5px / 12px 12px no-repeat,
-    var(--au-screw) right 7px top 5px / 12px 12px no-repeat,
-    var(--wbs-seam, linear-gradient(#000 0 0)) left top / var(--wbs-seam-width, 1px) 100% no-repeat,
-    var(--wbs-trim, linear-gradient(90deg, #fff 0%, #d2d6da 45%, #9ca2a8 55%, #e4e7ea 100%)) left top / 2.5px 100% no-repeat,
-    var(--wbs-seam, linear-gradient(#000 0 0)) right top / var(--wbs-seam-width, 1px) 100% no-repeat,
-    var(--wbs-trim, linear-gradient(90deg, #fff 0%, #d2d6da 45%, #9ca2a8 55%, #e4e7ea 100%)) right top / 2.5px 100% no-repeat,
-    var(--wbs-plate, linear-gradient(90deg, #383e44 0%, #2c3136 6%, #25292e 94%, #1d2024 100%));
-  border: 1px solid var(--wbs-edge, #0c0e10);
-}
-.au-title { flex: none; margin: 0; text-align: center; font: 800 0.75rem/1.3 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0.14em; }
-.au-body { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 5px; overflow: auto; padding: 1px 2px 3px; }
+/* ── the panel faces: each is a module of the console (css/components/wbs-modules.css .wbs-mod and the look's own
+   face: metal, screw at the middle of the top and of the foot, brand, model number, name). Only what a module of a
+   bay does not need is set here: a panel takes the whole of its place in the grid. ── */
+#automation .au-panel { --wbs-key: var(--au-key); max-width: none; min-width: 0; min-height: 0; }
+/* a wide panel: the brand keeps its own width (the LEITCH frame of microtext goes round the word, not half the panel) */
+.au-panel > .wbs-mod-top > span:first-child { justify-self: start; }
+/* LEITCH has 18 px of chrome along the foot: the name stands on the plate just above it, where it can be read */
+body.theme-leitch #automation .au-panel { padding-bottom: 36px !important; }
+body.theme-leitch #automation .au-panel > .wbs-mod-does { bottom: 19px; }
+.au-body { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 5px; overflow: auto; padding: 1px 3px 3px; font: 700 0.72rem/1.2 'Helvetica Neue', Helvetica, Arial, sans-serif; }
 .au-transport { grid-area: transport; }
 .au-modes { grid-area: modes; }
 .au-timeline { grid-area: timeline; }
@@ -43,6 +35,7 @@ html#automationPage body { background: var(--wbs-bay-bg, #0c0d0f); }
 .au-event-list { grid-area: event-list; }
 .au-edit { grid-area: edit; }
 .au-takes { grid-area: takes; }
+.au-snapshots { grid-area: snapshots; }
 /* The second row is as tall as AUTOMATION needs: the EDL gives no height of its own and takes that row's. */
 .au-event-list { contain: size; }
 .au-modes .au-body { flex: 0 1 auto; }
@@ -75,9 +68,7 @@ input.au-screen[aria-invalid="true"], .au-edl-input[aria-invalid="true"] { color
 .au-transport .au-lamp[data-on="true"]::before { background: #4ade80; box-shadow: 0 0 6px #4ade80; }
 
 /* ── transport: one bar ── */
-.au-transport .au-body { flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 16px; overflow: visible; }
-.au-transport .au-title { display: none; }
-.au-transport { padding: 8px 26px; }
+.au-transport .au-body { padding-left: 14px; padding-right: 14px; flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 16px; overflow: visible; }
 .au-time-code.dm-name { width: 17rem; }
 .au-locate-field { width: 9rem; height: var(--wbs-key); }
 .au-cue.dm-name { width: 8rem; }
@@ -149,20 +140,22 @@ body.theme-wireframe .au-timeline .au-body {
 .au-edit .au-screen.dm-name { width: calc(100% - 6px); }
 .au-file { display: none; }
 
-/* ── takes ── */
-.au-takes label.au-field { display: flex; align-items: center; gap: 6px; flex: none; }
-.au-takes label .au-name { width: 5.5rem; flex: none; }
-.au-takes label input { flex: 1; width: 0; height: var(--wbs-key); }
-.au-state.dm-name { width: 9rem; }
-.au-list { display: flex; flex-wrap: wrap; gap: 3px; align-content: flex-start; flex: 1 1 1.9rem; min-height: 1.9rem; max-height: 8rem; overflow: auto; padding: 2px; background: rgba(0, 0, 0, 0.18); border-radius: 2px; }
+/* ── takes and snapshots: two modules side by side ── */
+:is(.au-takes, .au-snapshots) label.au-field { display: flex; align-items: center; gap: 6px; flex: none; }
+:is(.au-takes, .au-snapshots) label .au-name { width: 5rem; flex: none; }
+:is(.au-takes, .au-snapshots) label input { flex: 1; width: 0; min-width: 0; height: var(--wbs-key); }
+:is(.au-takes, .au-snapshots) .au-screen.dm-name { align-self: flex-start; width: 9rem; }
+.au-list { display: flex; flex-wrap: wrap; gap: 3px; align-content: flex-start; flex: 1 1 1.9rem; min-height: 1.9rem; overflow: auto; padding: 2px; background: rgba(0, 0, 0, 0.18); border-radius: 2px; }
 .au-panel .wbs-key.au-item { max-width: 100%; }
 
 /* A window too low for the whole of a column: each panel keeps its own scroll. */
 @media (min-width: 1200px) and (max-height: 1200px) {
-  #automation { grid-template-columns: 21rem minmax(0, 1fr) 32rem; }
-  #automation { --wbs-key: 1.3rem; }
+  #automation { grid-template-columns: 21rem minmax(0, 1fr) 16rem 16rem; }
+  #automation { --au-key: 1.3rem; }
   .au-body { gap: 3px; }
   .au-mode-column { gap: 3px; }
+  /* LEITCH's chrome takes more of a module's height: keys a little lower, so EDIT stands whole */
+  body.theme-leitch #automation { --au-key: 1.2rem; }
 }
 
 /* Narrower: one column, and the page scrolls. */
@@ -170,7 +163,7 @@ body.theme-wireframe .au-timeline .au-body {
   html#automationPage, html#automationPage body { overflow: auto; height: auto; }
   #automation {
     height: auto; overflow: visible; grid-template-columns: minmax(0, 1fr); grid-template-rows: none;
-    grid-template-areas: "transport" "timeline" "modes" "event-list" "edit" "takes";
+    grid-template-areas: "transport" "timeline" "modes" "event-list" "edit" "takes" "snapshots";
   }
   #automation > .au-timeline { height: 70vh; }
   #automation > .au-event-list { height: 60vh; contain: none; }

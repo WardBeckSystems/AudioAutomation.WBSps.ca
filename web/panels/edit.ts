@@ -284,4 +284,4 @@ function mount(host: HTMLElement, context: Context): () => void {
   };
 }
 
-export const editPanel: Panel = { id: 'edit', title: 'EDIT', mount };
+export const editPanel: Panel = { id: 'edit', title: 'EDIT', model: 'M5222', mount };

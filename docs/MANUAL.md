@@ -20,6 +20,9 @@
 | Own window | **POP OUT** in that bucket |
 | Direct | open `automation.html` |
 
+Each panel is a module of the console: M5220 TRANSPORT, M5221 AUTOMATION, M5222 EDIT, M5223 TIMELINE, M5224 EDL,
+M5225 TAKES and M5226 SNAPSHOTS.
+
 The lamps at the top show which sources are on line: CONSOLE, ROUTING, INTERCOM, STATEBASE, NOTE FINDER. The first
 four need the Ward-Beck Audio Tap. The editor wears the same look as the console.
 
@@ -172,6 +175,8 @@ Acts on the selected tracks between **FROM** and **TO** (**NOW** takes the playh
 
 ## 8. Takes, files, snapshots
 
+Two modules side by side: **TAKES** (M5225) and **SNAPSHOTS** (M5226).
+
 ![Takes](images/takes.png)
 
 | Control | Does |
@@ -186,7 +191,7 @@ Acts on the selected tracks between **FROM** and **TO** (**NOW** takes the playh
 
 Saved versions live in the browser. Export the **EDL** to keep a take elsewhere.
 
-**Snapshots and cues** are the Audio Tap's own.
+**Snapshots and cues** (the SNAPSHOTS module) are the Audio Tap's own.
 
 | Control | Does |
 |---|---|

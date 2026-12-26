@@ -321,4 +321,4 @@ function mount(host: HTMLElement, context: Context): () => void {
   };
 }
 
-export const transportPanel: Panel = { id: 'transport', title: 'TRANSPORT', mount };
+export const transportPanel: Panel = { id: 'transport', title: 'TRANSPORT', model: 'M5220', mount };

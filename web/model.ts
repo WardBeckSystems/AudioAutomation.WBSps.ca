@@ -195,8 +195,10 @@ export interface Context {
 
 export interface Panel {
   id: string;
-  /** Lettering in capitals. */
+  /** Lettering in capitals, at the foot of the module face. */
   title: string;
+  /** The model number, at the top right of the module face (its card is in module.json). */
+  model: string;
   /** Draws into the host and gives the way to stop. */
   mount(host: HTMLElement, context: Context): () => void;
 }

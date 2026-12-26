@@ -91,6 +91,7 @@ const modeClass = (mode: Mode): string => `au-mode-${mode}${mode.startsWith('tri
 export const modesPanel: Panel = {
   id: 'modes',
   title: 'AUTOMATION',
+  model: 'M5221',
   mount(host, context) {
     // Choices made before a column has any track, so its key still shows latched.
     const chosen = new Map<ModeGroup, Mode>();

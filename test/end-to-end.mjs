@@ -323,14 +323,14 @@ try {
   await press('.au-transport', 'RECORD');
   await sleep(600);
   const unrecorded = await lines();
-  await typeInto('.au-takes input[data-field="snapshot"]', 'INTRO');
-  await press('.au-takes', 'STORE');
+  await typeInto('.au-snapshots input[data-field="snapshot"]', 'INTRO');
+  await press('.au-snapshots', 'STORE');
   await sleep(900);
-  await press('.au-takes', 'RECALL');
+  await press('.au-snapshots', 'RECALL');
   await sleep(900);
-  await press('.au-takes', 'CUE');
+  await press('.au-snapshots', 'CUE');
   await sleep(700);
-  await press('.au-takes', 'GO');
+  await press('.au-snapshots', 'GO');
   await sleep(900);
   recallScene(1);
   await sleep(1200);
@@ -359,7 +359,7 @@ try {
   await press('.au-takes', 'NEW');
   await sleep(700);
   assert.equal(await lines(), 0);
-  await click(`document.querySelector('.au-takes .au-list .au-item')`);
+  await click(`document.querySelector('.au-takes .au-take-list .au-item')`);
   await sleep(900);
   assert.equal(await lines(), total);
   proved('SAVE, reload, NEW, load the take again: the same lines');
@@ -372,7 +372,7 @@ try {
     };
     const overflow = () => evaluate(`(() => ({ page: [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight],
       panels: [...document.querySelectorAll('.au-panel > .au-body')].map((body) => [body.parentElement.getAttribute('aria-label'), body.scrollWidth - body.clientWidth, body.scrollHeight - body.clientHeight]).filter((panel) => panel[1] > 1 || panel[2] > 1) }))()`);
-    for (const [width, height] of [[1920, 1080], [2560, 1400], [3840, 2100], [1000, 900]]) {
+    for (const [width, height] of [[1906, 1072], [1920, 1080], [2560, 1400], [3840, 2100], [1000, 900]]) {
       await size(width, height);
       await open('?theme=wbs-ca');
       await press('.au-timeline', 'FIT');
@@ -380,13 +380,14 @@ try {
       await take(`size-${width}x${height}`);
       console.log(`size ${width}x${height} overflow ${JSON.stringify(await overflow())}`);
     }
-    await size(1920, 1080);
+    await size(1906, 1072);
     for (const look of ['wbs-ca', 'wbs-dark', 'mxl', 'leitch', 'mccurdy-light', 'mccurdy-dark']) {
       await open(`?theme=${look}`);
       await press('.au-timeline', 'FIT');
       await click(`document.querySelector('.au-timeline-head')`);
       await sleep(400);
       await take(`theme-${look}`);
+      console.log(`theme ${look} overflow ${JSON.stringify(await overflow())}`);
     }
   }
 

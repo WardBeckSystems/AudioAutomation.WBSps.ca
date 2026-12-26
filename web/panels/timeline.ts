@@ -957,4 +957,4 @@ function mount(host: HTMLElement, context: Context): () => void {
   };
 }
 
-export const timelinePanel: Panel = { id: 'timeline', title: 'TIMELINE', mount };
+export const timelinePanel: Panel = { id: 'timeline', title: 'TIMELINE', model: 'M5223', mount };

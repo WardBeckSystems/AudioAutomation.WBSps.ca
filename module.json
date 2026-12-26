@@ -1,4 +1,166 @@
 {
-  "modules": [],
-  "why": "AudioAutomation is the automation editor, a full window shown in a frame of the AUTOMATION bucket: it has no module face and no card"
+  "modules": [
+    {
+      "model": "M5220",
+      "name": "Automation Transport",
+      "does": "TIME CODE, RECORD AND RUN OF THE AUTOMATION EDITOR",
+      "view": "automation",
+      "archive": null,
+      "from": null,
+      "core": {
+        "repo": "WardBeckSystems/AudioAutomation.WBSps.ca",
+        "path": "web/panels/transport.ts",
+        "crate": null
+      },
+      "engine": null,
+      "io": {
+        "in": "data",
+        "out": "data"
+      },
+      "guide": [
+        "PUSH RECORD to start a pass.",
+        "PUSH RUN to play it back.",
+        "WATCH the time code run."
+      ]
+    },
+    {
+      "model": "M5221",
+      "name": "Automation Modes",
+      "does": "WHAT PLAYBACK AND RECORDING MAY DO WITH EACH CONTROL",
+      "view": "automation",
+      "archive": null,
+      "from": null,
+      "core": {
+        "repo": "WardBeckSystems/AudioAutomation.WBSps.ca",
+        "path": "web/panels/modes.ts",
+        "crate": null
+      },
+      "engine": null,
+      "io": {
+        "in": "data",
+        "out": "data"
+      },
+      "guide": [
+        "PUSH WRITE under FADERS.",
+        "PUSH RECORD and move a fader.",
+        "WATCH WRITING name the track."
+      ]
+    },
+    {
+      "model": "M5222",
+      "name": "Automation Edit",
+      "does": "EDITS OF A RANGE OF THE TAKE",
+      "view": "automation",
+      "archive": null,
+      "from": null,
+      "core": {
+        "repo": "WardBeckSystems/AudioAutomation.WBSps.ca",
+        "path": "web/panels/edit.ts",
+        "crate": null
+      },
+      "engine": null,
+      "io": {
+        "in": "data",
+        "out": "data"
+      },
+      "guide": [
+        "PUSH NOW at FROM and at TO.",
+        "PUSH COPY, then pick the TARGET.",
+        "WATCH the TIMELINE change."
+      ]
+    },
+    {
+      "model": "M5223",
+      "name": "Automation Timeline",
+      "does": "THE TRACKS OF THE TAKE OVER TIME",
+      "view": "automation",
+      "archive": null,
+      "from": null,
+      "core": {
+        "repo": "WardBeckSystems/AudioAutomation.WBSps.ca",
+        "path": "web/panels/timeline.ts",
+        "crate": null
+      },
+      "engine": null,
+      "io": {
+        "in": "data",
+        "out": "data"
+      },
+      "guide": [
+        "PUSH FIT to see the whole take.",
+        "PICK a track by its name.",
+        "WATCH the playhead cross it."
+      ]
+    },
+    {
+      "model": "M5224",
+      "name": "Automation EDL",
+      "does": "EVERY MOVE OF THE TAKE AS AN EDIT DECISION LIST",
+      "view": "automation",
+      "archive": null,
+      "from": null,
+      "core": {
+        "repo": "WardBeckSystems/AudioAutomation.WBSps.ca",
+        "path": "web/panels/event-list.ts",
+        "crate": null
+      },
+      "engine": null,
+      "io": {
+        "in": "data",
+        "out": "data"
+      },
+      "guide": [
+        "PICK a line to go there.",
+        "TYPE a VALUE and PUSH CHANGE.",
+        "WATCH the line change."
+      ]
+    },
+    {
+      "model": "M5225",
+      "name": "Automation Takes",
+      "does": "SAVED VERSIONS, EXPORT AND IMPORT OF A TAKE",
+      "view": "automation",
+      "archive": null,
+      "from": null,
+      "core": {
+        "repo": "WardBeckSystems/AudioAutomation.WBSps.ca",
+        "path": "web/panels/takes.ts",
+        "crate": null
+      },
+      "engine": null,
+      "io": {
+        "in": "data",
+        "out": "data"
+      },
+      "guide": [
+        "TYPE a PROJECT and a TITLE.",
+        "PUSH SAVE for a new version.",
+        "WATCH VERSION count up."
+      ]
+    },
+    {
+      "model": "M5226",
+      "name": "Automation Snapshots",
+      "does": "SNAPSHOTS AND CUE LIST OF THE AUDIO TAP",
+      "view": "automation",
+      "archive": null,
+      "from": null,
+      "core": {
+        "repo": "WardBeckSystems/AudioAutomation.WBSps.ca",
+        "path": "web/panels/snapshots.ts",
+        "crate": null
+      },
+      "engine": null,
+      "io": {
+        "in": "data",
+        "out": "data"
+      },
+      "guide": [
+        "PUSH STORE to keep the console.",
+        "PICK it and PUSH CUE.",
+        "PUSH GO to fire it.",
+        "WATCH the lit cue."
+      ]
+    }
+  ]
 }

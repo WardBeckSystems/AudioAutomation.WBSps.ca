@@ -519,4 +519,4 @@ function mount(host: HTMLElement, context: Context): () => void {
   };
 }
 
-export const eventListPanel: Panel = { id: 'event-list', title: 'EDL', mount };
+export const eventListPanel: Panel = { id: 'event-list', title: 'EDL', model: 'M5224', mount };
