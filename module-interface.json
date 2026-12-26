@@ -19,7 +19,7 @@
       "css/themes/wbs-uk.css",
       "css/themes/wireframe.css",
       "css/xtm.css",
-      "src/app/ask",
+      "src/app/ask.ts",
       "src/core/escape-markup",
       "src/core/looks",
       "src/core/tap-base",
