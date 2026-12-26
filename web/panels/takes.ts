@@ -8,7 +8,7 @@
 import { exportFile, fileBase, fromDecisionList } from '../export/files.ts';
 import type { ExportKind } from '../export/files';
 import type { Context, Panel, TakeFile } from '../model';
-import { ask } from '../../../src/app/ask';
+import { ask } from '../../../src/app/ask.ts';
 
 interface Saved { project: string; title: string; version: number; saved: number; file: TakeFile }
 type Name = [project: string, title: string, version: number];
