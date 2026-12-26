@@ -1,0 +1,31 @@
+{
+  "midi_ci_version": 2,
+  "status": "draft",
+  "profile_messages": {
+    "20": "Profile Inquiry",
+    "21": "Reply to Profile Inquiry",
+    "22": "Set Profile On",
+    "23": "Set Profile Off",
+    "24": "Profile Enabled Report",
+    "25": "Profile Disabled Report"
+  },
+  "models": [
+    "M5220",
+    "M5221",
+    "M5222",
+    "M5223",
+    "M5224",
+    "M5225",
+    "M5226"
+  ],
+  "names": [
+    "Automation Transport",
+    "Automation Modes",
+    "Automation Edit",
+    "Automation Timeline",
+    "Automation EDL",
+    "Automation Takes",
+    "Automation Snapshots"
+  ],
+  "devices": []
+}
