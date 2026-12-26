@@ -7,14 +7,14 @@ import type { Context, Panel, TakeFile, Track } from '../model';
 import type { Report } from '../edit.ts';
 import { fromDecisionList } from '../export/files.ts';
 import { clearRange, copy, cutTime, extract, insertTime, merge, moveMarkers, previewTrim, shift, splice, swap, thin, trim } from '../edit.ts';
+import { escapeMarkup } from '../../../src/core/escape-markup';
 
 type Field = 'from' | 'to' | 'target';
 type Operation = (tracks: Track[], take: TakeFile, keys: string[]) => Report;
 
-const escape = (text: string): string => text.replace(/[&<>"]/g, (character) => `&#${character.charCodeAt(0)};`);
 
 const keyButton = (action: string, legend: string, title: string): string =>
-  `<button type="button" class="wbs-key" data-action="${action}" title="${escape(title)}">${legend}</button>`;
+  `<button type="button" class="wbs-key" data-action="${action}" title="${escapeMarkup(title)}">${legend}</button>`;
 
 const timeRow = (field: Field, legend: string): string =>
   `<div class="au-row au-field"><span class="au-legend">${legend}</span>`
