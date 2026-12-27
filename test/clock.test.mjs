@@ -105,3 +105,41 @@ assert.equal(clock.frameRate, 25);
 assert.equal(clock.timeCode(clock.time), '00:00:03:00');
 clock.dispose();
 console.log('clock: pass');
+
+// The time of day of take second 0: by SPROCKETS when it rolls (the date from the machine), else by the machine.
+{
+  const midnight = 1_800_000 * 86400;
+  let wallNow = midnight + 36000;
+  const dated = createClock('http://tap.invalid', {
+    fetch: async () => {
+      if (!reply) throw new Error('missed');
+      return { ok: true, json: async () => reply };
+    },
+    now: () => now,
+    wall: () => wallNow,
+    every: (milliseconds, task) => { tasks.push(task); return () => {}; }
+  });
+  const poll = tasks.at(-2);
+  reply = null;
+  await settle();
+  dated.locate(10);
+  dated.play();
+  near(dated.zeroTimeOfDay, midnight + 35990);
+  reply = { sod: 36002 * 48000, lock: true, state: 'roll' };
+  poll();
+  await settle();
+  near(dated.zeroTimeOfDay, midnight + 35992);   // SPROCKETS is 2 seconds ahead of this machine
+  dated.stop();
+  dated.play();
+  assert.equal(dated.zeroTimeOfDay, null, 'SPROCKETS rolls, but has not answered since play');
+  // Over midnight: second 0 was on the day before.
+  wallNow = midnight + 4;
+  poll();
+  reply = { sod: 4 * 48000, lock: true, state: 'roll' };
+  await settle();
+  poll();
+  await settle();
+  assert.ok(dated.zeroTimeOfDay < midnight && dated.zeroTimeOfDay > midnight - 100, String(dated.zeroTimeOfDay));
+  dated.dispose();
+  console.log('clock, time of day: pass');
+}

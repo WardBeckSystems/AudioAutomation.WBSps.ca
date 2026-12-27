@@ -234,6 +234,24 @@ function chunk(messages: Message[]): number[] {
 }
 
 /**
+ * The SMPTE (Society of Motion Picture and Television Engineers) offset of a MIDI file: the time of day of its first
+ * tick, as hours (with the frame rate in the two bits above), minutes, seconds, frames and hundredths of a frame. It is
+ * the same time of day as the time codes of the EDL and as the time reference of the SPROCKETS Broadcast WAVE files.
+ */
+function smpteOffset(started: number, frameRate: number): number[] {
+  const rateBits = frameRate === 24 ? 0 : frameRate === 25 ? 1 : frameRate === 29.97 ? 2 : 3;
+  const framesEachSecond = rateBits === 0 ? 24 : rateBits === 1 ? 25 : 30;
+  const whole = Math.floor(started);
+  const hours = Math.floor(whole / 3600) % 24, minutes = Math.floor(whole / 60) % 60, seconds = whole % 60;
+  const position = (started - whole) * framesEachSecond;
+  let frames = Math.floor(position + 1e-4);
+  // Drop frame has no frame 0 and 1 in the first second of nine minutes out of ten.
+  if (rateBits === 2 && seconds === 0 && minutes % 10 !== 0 && frames < 2) frames = 2;
+  const hundredths = Math.max(0, Math.min(99, Math.floor((position - Math.floor(position + 1e-4)) * 100)));
+  return [rateBits << 5 | hours, minutes, seconds, frames, hundredths];
+}
+
+/**
  * Format 1: a first track of tempo and markers; then a track for each control. The console's faders are pitch wheels
  * (14 bits) and its keys and knobs fixed control changes (midi-map.ts). Found notes and every other control are on
  * ports of their own. The EDL stays the master.
@@ -255,6 +273,7 @@ export function toMidi(take: TakeFile): Uint8Array<ArrayBuffer> {
   for (const tempo of tempos) parts.push({ time: tempo.time, tick: tickAt(tempo.time), beats: tempo.beats });
 
   const first: Message[] = [{ tick: 0, order: 0, bytes: words(0x03, fileBase(take)) }];
+  if (take.started !== null) first.push({ tick: 0, order: 0, bytes: meta(0x54, smpteOffset(take.started, take.frameRate)) });
   for (const part of parts) first.push({ tick: part.tick, order: 1, bytes: meta(0x51, bigEndian(Math.round(60e6 / part.beats), 3)) });
   for (const marker of take.markers) first.push({ tick: tickAt(marker.time), order: 2, bytes: words(0x06, marker.label) });
   const chunks = [chunk(first)];

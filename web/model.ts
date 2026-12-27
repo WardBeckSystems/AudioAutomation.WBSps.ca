@@ -90,6 +90,9 @@ export interface Store {
   valueAt(key: string, time: number): Value | undefined;
   /** A pass builds a new list beside the old; commit keeps it, abort throws it away. */
   beginPass(): number;
+  /** Notes the time of day of second 0 and the frame rate, once: in the first pass of an empty take. Without it the
+   *  time codes of the take count from zero and match no audio file. */
+  setStart(started: number, frameRate: number): void;
   commitPass(): void;
   abortPass(): void;
   /** Ends the stretch being written on a track (a TOUCH release), so that a later touch does not erase what lies between. */
@@ -116,6 +119,9 @@ export interface Clock {
    *  'page': this page's own clock. */
   readonly source: 'sprockets' | 'external' | 'page';
   frameRate: number;
+  /** Time of day of take second 0, in seconds since 1970 UTC (Coordinated Universal Time): by the SPROCKETS time code
+   *  when it is followed, else by this machine's clock. null: not known (yet). Only meant to be asked while running. */
+  readonly zeroTimeOfDay?: number | null;
   play(): void;
   stop(): void;
   locate(seconds: number): void;
