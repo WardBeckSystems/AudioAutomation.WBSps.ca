@@ -65,6 +65,21 @@ const recordedTake = (world) => {
   player.setMode('all', 'every', 'touch');
 };
 
+// A mode set for controls with no track and no run yet: it shows as set, and a later column press or SET ALL ends it.
+{
+  const world = make();
+  const present = ['mute', 'solo'].map((control) => ({ address: address(control), kind: 'switch', value: false, from: 'tap' }));
+  const player = createPlayer(world.store, world.clock, [{ device: 'console', present: () => present }]);
+  const [cut, solo] = ['console/CH001/mute', 'console/CH001/solo'];
+  assert.equal(player.mode(solo), 'latch', 'a soft switch, not a fader');
+  player.setMode([cut, solo], 'every', 'write');
+  player.setMode('all', 'cut', 'off');
+  assert.equal(player.mode(cut), 'off');
+  assert.equal(player.mode(solo), 'write');
+  player.setMode('all', 'soft-switch', 'read');
+  assert.equal(player.mode(solo), 'read');
+}
+
 // Recording on starts the clock; a move starts a track, which stays where it was left; halt keeps, abort does not.
 {
   const world = make();

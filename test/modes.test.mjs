@@ -97,6 +97,31 @@ assert.deepEqual(kept.sets, {});
 context.selection.keys = new Set([tracks[0].key, tracks[1].key]);
 assert.equal(keepNamedSet(context, 'rhythm'), true);
 assert.deepEqual(kept.sets, { OLD: ['CH009'], RHYTHM: ['CH001'] });
+assert.equal(keepNamedSet(context, 'ch001'), false, 'not named as a channel is named');
+
+// The chosen set goes away: the column keys act on nothing, not on every track.
+{
+  const timers = [];
+  const realInterval = globalThis.setInterval;
+  globalThis.setInterval = (callback) => { timers.push(callback); return 0; };
+  context.sources = [{ present: () => desk }];
+  context.selection.keys = new Set();
+  context.store.take = () => ({ sets: {} });
+  const page = make();
+  const end = modesPanel.mount(page, context);
+  globalThis.setInterval = realInterval;
+  const list = all(page).find((node) => node.className.includes('au-set-list'));
+  list.value = 'group:2';
+  list.change();
+  context.sources = [{ present: () => [] }];
+  timers.forEach((look) => look());
+  calls.splice(0);
+  all(page).find((node) => node.className.includes('au-mode-write')).click();
+  assert.equal(list.value, 'group:2');
+  assert.deepEqual(calls.splice(0), []);
+  end();
+}
+
 context.store.passOpen = true;
 assert.equal(keepNamedSet(context, 'later'), false, 'not while a pass is open');
 console.log('modes: passed');

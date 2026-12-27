@@ -96,7 +96,7 @@ Three columns, each set on its own:
 
 | Control | Does |
 |---|---|
-| ACT ON | what the column keys act on: the picked tracks (or all), a sub-group, a GCA group, or a named set |
+| ACT ON | what the column keys act on: the picked tracks (or all), a sub-group, a GCA group, or a named set. A chosen set that goes away stays chosen and empty |
 | SET NAME and SET | keep the channels of the picked tracks as a named set of the take; with none picked, take that set away |
 | SAFE | playback never moves the selected tracks |
 | TALK ARM | playback may open talk and microphone keys; off by default |
@@ -211,6 +211,10 @@ Each channel strip has **OFF, READ, TOUCH, LATCH, WRITE, SAFE** under SOLO. They
 the editor lights them. Both must run in the same browser, and the editor must be open. A strip that is being written
 says **WRITING**. WRITE falls back at the end of the run, and a WRITE left over from an editor that was closed is not
 armed again.
+
+A strip says WRITE while any control that its key set is still in WRITE. FADERS set to READ or WRITE in the editor
+lights the strip, and changes no other control of the channel; to put all of it in that mode from the strip, press another
+key first.
 
 The keys set the controls of the channel that have a track in the take, each as soon as it has one. A channel with
 no such control yet keeps its WRITE past the end of a run, and its first control that gets a track is then written.

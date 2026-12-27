@@ -59,4 +59,41 @@ assert.equal(modes.get('console/CH002/mute'), 'read');
 press('CH001', 'safe');
 look();
 assert.ok(player.safes.has('console/CH001/fader'));
+// FADERS set in the editor lights the strip and leaves the other controls alone, also those that come later.
+for (const mode of ['write', 'read']) {
+  const channel = [track('CH003', 'fader', 'level'), track('CH003', 'mute', 'switch')];
+  held.delete('xtm.automation.channels.v1');
+  held.set('xtm.automation.channels.v1', '{}');
+  modes.clear();
+  const linked = linkStrips({ tracks: () => channel }, player, storage);
+  linked();
+  modes.set('console/CH003/fader', mode);
+  linked();
+  channel.push(track('CH003', 'solo', 'switch'));
+  linked();
+  linked();
+  assert.equal(channels().CH003, mode);
+  assert.equal(modes.get('console/CH003/mute'), undefined, `${mode} of the fader is not put on the cut`);
+  assert.equal(modes.get('console/CH003/solo'), undefined);
+  press('CH003', 'off');
+  linked();
+  assert.equal(modes.get('console/CH003/mute'), 'off', 'a press still sets the whole channel');
+}
+
+// The fader taken out of WRITE while the cut is still in it: the strip goes on saying WRITE.
+{
+  const channel = [track('CH004', 'fader', 'level'), track('CH004', 'mute', 'switch')];
+  held.set('xtm.automation.channels.v1', '{}');
+  const linked = linkStrips({ tracks: () => channel }, player, storage);
+  press('CH004', 'write');
+  linked();
+  modes.set('console/CH004/fader', 'read');
+  linked();
+  linked();
+  assert.equal(channels().CH004, 'write');
+  assert.equal(modes.get('console/CH004/mute'), 'write');
+  modes.set('console/CH004/mute', 'touch');
+  linked();
+  assert.equal(channels().CH004, 'read', 'nothing is armed: the strip says what the fader is in');
+}
 console.log('strips: passed');

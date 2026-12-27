@@ -85,7 +85,12 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
     return { address, kind, label, unit, minimum, maximum, momentary, value: null, from: 'page' };
   };
   const groupOf = (key: string): ModeGroup | undefined => {
-    const found = description(key);
+    let found = description(key);
+    // A mode can be set for a control that has no track and that no run has looked at yet: the sources know it.
+    if (!found) {
+      learn();
+      found = description(key);
+    }
     return found && modeGroupOf(found);
   };
   const mode = (key: string): Mode => chosen.get(key) ?? defaults.get(groupOf(key) ?? 'fader')!;

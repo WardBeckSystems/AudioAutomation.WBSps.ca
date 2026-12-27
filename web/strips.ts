@@ -19,6 +19,8 @@ export function linkStrips(store: Store, player: Player, storage: Pick<Storage, 
   /** What was last put on each track from a strip, and what the editor last said of each channel. */
   const applied = new Map<string, string>();
   const shown = new Map<string, string>();
+  /** Channels whose stored READ or WRITE is the editor's report of its fader, not a press: it sets no other control. */
+  const reported = new Map<string, string>();
   let toldWriting = false;
 
   // A WRITE left in the storage by an earlier editor is not armed again.
@@ -32,14 +34,13 @@ export function linkStrips(store: Store, player: Player, storage: Pick<Storage, 
     const told = { ...wanted };
     const tracks = store.tracks().filter((track) => track.address.device === 'console');
     /* WRITE fell back at the end of a run: the strips say so, and the other controls of the channel are left as the
-       player put them. The fader speaks for its channel; without one, all its controls do. Another control that the
-       editor took out of WRITE leaves the strip in WRITE, and the controls that come later still get it. */
+       player put them. A strip stays in WRITE while any control that its key put there is still in WRITE, so a change
+       of one of them in the editor, the fader too, leaves the mark lit and the controls that come later still get it. */
     const armed = tracks.filter((track) => applied.get(track.key) === 'write' && wanted[track.address.id] === 'write');
-    const fallen = new Set(armed.map((track) => track.address.id).filter((id) => {
-      const ofChannel = armed.filter((track) => track.address.id === id);
-      const fader = ofChannel.find((track) => track.address.control === 'fader');
-      return (fader ? [fader] : ofChannel).every((track) => player.mode(track.key) !== 'write');
-    }));
+    const stillArmed = new Set(armed.filter((track) => player.mode(track.key) === 'write').map((track) => track.address.id));
+    const fallen = new Set(armed.map((track) => track.address.id).filter((id) => !stillArmed.has(id)));
+    // A stored value that is no longer the one the editor reported was pressed on the strip.
+    for (const [id, mode] of reported) if (wanted[id] !== mode) reported.delete(id);
     for (const id of fallen) {
       const fader = tracks.find((track) => track.address.id === id && track.address.control === 'fader');
       const now = fader ? player.mode(fader.key) : 'touch';
@@ -51,7 +52,7 @@ export function linkStrips(store: Store, player: Player, storage: Pick<Storage, 
       const { id, control } = track.address;
       if (fallen.has(id)) continue;
       const want = wanted[id];
-      if (want && CHOICES.includes(want) && applied.get(track.key) !== want) {
+      if (want && CHOICES.includes(want) && !reported.has(id) && applied.get(track.key) !== want) {
         applied.set(track.key, want);
         if (want === 'safe') player.safes.add(track.key);
         else {
@@ -64,9 +65,10 @@ export function linkStrips(store: Store, player: Player, storage: Pick<Storage, 
       } else if (control === 'fader') {
         /* A change made in the editor. */
         const now = player.safes.has(track.key) ? 'safe' : player.mode(track.key);
-        if (shown.has(id) && shown.get(id) !== now) {
+        if (shown.has(id) && shown.get(id) !== now && (now === 'safe' || !stillArmed.has(id))) {
           told[id] = now;
           applied.set(track.key, now);
+          if (now === 'read' || now === 'write') reported.set(id, now);
         }
         shown.set(id, now);
       }

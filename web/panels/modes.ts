@@ -74,6 +74,8 @@ export const keepNamedSet = (context: Context, name: string): boolean => {
   const clean = name.trim().toUpperCase();
   if (!clean || clean === '__PROTO__' || context.store.passOpen) return false;
   const ids = [...new Set(context.store.tracks().filter((track) => context.selection.keys.has(track.key)).map((track) => track.address.id))];
+  // A set named as a channel is named would stand in for that channel, in itself and in every other set.
+  if (ids.length && (/^(CH|GRP|AUX|GCA)\d+$/.test(clean) || ids.includes(clean))) return false;
   if (!ids.length && !Object.hasOwn(context.store.take().sets, clean)) return false;
   context.store.edit(`set ${clean}`, (_, take) => {
     if (ids.length) take.sets = { ...take.sets, [clean]: ids };
@@ -155,7 +157,9 @@ export const modesPanel: Panel = {
     setName.title = 'The name of a set of channels';
     const keepSet = keyButton('SET', 'Keeps the channels of the picked tracks under this name, with the take. With no track picked, takes the set of this name away', () => {
       if (!keepNamedSet(context, setName.value)) return;
-      chosenSet = context.selection.keys.size ? `named:${setName.value.trim().toUpperCase()}` : '';
+      const named = `named:${setName.value.trim().toUpperCase()}`;
+      if (context.selection.keys.size) chosenSet = named;
+      else if (chosenSet === named) chosenSet = '';
       setName.value = '';
       lookForSets();
     });
@@ -164,7 +168,12 @@ export const modesPanel: Panel = {
 
     let setsShown = '';
     function lookForSets(): void {
+      const before = theSet();
       sets = channelSets(context.store.take().sets, presentOf(context));
+      /* A chosen set that went away stays chosen, with no channel in it: the keys must not widen to every track. */
+      if (chosenSet && !theSet()) {
+        sets.push({ value: chosenSet, lettering: before?.lettering ?? chosenSet.replace('named:', ''), ids: [] });
+      }
       const signature = JSON.stringify(sets.map((each) => [each.value, each.lettering]));
       if (signature !== setsShown) {
         setsShown = signature;
@@ -174,7 +183,6 @@ export const modesPanel: Panel = {
           return option;
         }));
       }
-      if (chosenSet && !theSet()) chosenSet = '';
       setList.value = chosenSet;
       later();
     }
