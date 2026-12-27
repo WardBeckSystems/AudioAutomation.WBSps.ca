@@ -43,6 +43,16 @@ assert.deepEqual([channels().CH001, channels().CH002], ['touch', 'touch'], 'also
 look();
 assert.equal(modes.get('console/CH001/solo'), 'read', 'the soft switch stays as the player put it');
 
+// A cut taken out of WRITE in the editor: the strip stays in WRITE, and a control that comes later gets it too.
+press('CH001', 'write');
+look();
+modes.set('console/CH001/solo', 'read');
+tracks.push(track('CH001', 'mute', 'switch'));
+look();
+assert.equal(channels().CH001, 'write');
+assert.equal(modes.get('console/CH001/mute'), 'write');
+assert.equal(modes.get('console/CH001/solo'), 'read', 'the editor has the last word on the control it changed');
+
 press('CH002', 'read');
 look();
 assert.equal(modes.get('console/CH002/mute'), 'read');

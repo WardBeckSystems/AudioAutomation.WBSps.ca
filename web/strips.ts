@@ -32,10 +32,14 @@ export function linkStrips(store: Store, player: Player, storage: Pick<Storage, 
     const told = { ...wanted };
     const tracks = store.tracks().filter((track) => track.address.device === 'console');
     /* WRITE fell back at the end of a run: the strips say so, and the other controls of the channel are left as the
-       player put them. */
-    const fallen = new Set(tracks
-      .filter((track) => applied.get(track.key) === 'write' && wanted[track.address.id] === 'write' && player.mode(track.key) !== 'write')
-      .map((track) => track.address.id));
+       player put them. The fader speaks for its channel; without one, all its controls do. Another control that the
+       editor took out of WRITE leaves the strip in WRITE, and the controls that come later still get it. */
+    const armed = tracks.filter((track) => applied.get(track.key) === 'write' && wanted[track.address.id] === 'write');
+    const fallen = new Set(armed.map((track) => track.address.id).filter((id) => {
+      const ofChannel = armed.filter((track) => track.address.id === id);
+      const fader = ofChannel.find((track) => track.address.control === 'fader');
+      return (fader ? [fader] : ofChannel).every((track) => player.mode(track.key) !== 'write');
+    }));
     for (const id of fallen) {
       const fader = tracks.find((track) => track.address.id === id && track.address.control === 'fader');
       const now = fader ? player.mode(fader.key) : 'touch';

@@ -212,7 +212,8 @@ the editor lights them. Both must run in the same browser, and the editor must b
 says **WRITING**. WRITE falls back at the end of the run, and a WRITE left over from an editor that was closed is not
 armed again.
 
-The keys set the controls of the channel that have a track in the take, each as soon as it has one.
+The keys set the controls of the channel that have a track in the take, each as soon as it has one. A channel with
+no such control yet keeps its WRITE past the end of a run, and its first control that gets a track is then written.
 
 ![Strip](images/strip.png)
 
