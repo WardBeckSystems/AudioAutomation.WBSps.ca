@@ -1,7 +1,8 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /** The mode table, SET ALL over the selection, safes and return steps, then one mount on a small mocked page. */
 import assert from 'node:assert/strict';
-import { allSelectedSafe, applyMode, modeGroups, modeKeys, modesPanel, stepReturn, toggleSafes } from '../web/panels/modes.ts';
+import { channelSets } from '../web/channel-sets.ts';
+import { allSelectedSafe, applyMode, keepNamedSet, modeGroups, modeKeys, modesPanel, stepReturn, toggleSafes } from '../web/panels/modes.ts';
 
 const column = (group) => modeKeys.filter((modeKey) => modeKey.groups.includes(group)).map((modeKey) => modeKey.lettering).join(' ');
 assert.deepEqual(modeGroups.map(column), [
@@ -15,7 +16,7 @@ const tracks = [track('fader', 'level'), track('mute', 'switch'), track('aux1', 
 const calls = [];
 const modes = new Map();
 const context = {
-  store: { tracks: () => tracks, subscribe: () => () => {} },
+  store: { tracks: () => tracks, subscribe: () => () => {}, take: () => ({ sets: {} }), passOpen: false },
   clock: { subscribe: () => () => {} },
   player: {
     returnSeconds: 1, talkArmed: false, safes: new Set(),
@@ -64,4 +65,38 @@ assert.equal(context.player.talkArmed, true);
 assert.equal(talk.attributes['aria-pressed'], 'true');
 stop();
 assert.equal(host.children.length, 0);
+
+// Sets of channels: a sub-group and a GCA group of the console, and named sets (one inside another).
+const present = (id, control, kind, value) => ({ address: { device: 'console', id, control }, kind, value, from: 'tap' });
+const desk = [
+  present('CH001', 'fader', 'level', -10), present('CH001', 'sub-2', 'switch', true), present('CH001', 'gca', 'choice', 0),
+  present('CH002', 'fader', 'level', -10), present('CH002', 'mute', 'switch', false), present('CH002', 'sub-2', 'switch', true), present('CH002', 'gca', 'choice', 3),
+  present('CH003', 'fader', 'level', -10), present('GRP2', 'fader', 'level', 0)
+];
+const sets = channelSets({ DRUMS: ['CH003'], BAND: ['DRUMS', 'CH001', 'BAND'] }, desk);
+assert.deepEqual(sets.map((set) => [set.lettering, set.ids]), [
+  ['GROUP 2', ['GRP2', 'CH001', 'CH002']], ['GCA 3', ['GCA3', 'CH002']], ['BAND', ['CH003', 'CH001']], ['DRUMS', ['CH003']]
+]);
+context.sources = [{ present: () => desk }];
+context.selection.keys.clear();
+calls.splice(0);
+applyMode(context, 'read', 'fader', sets[0]);
+// CH002 has no track yet: its fader takes the mode all the same.
+assert.deepEqual(calls.splice(0), [[['console/CH001/fader', 'console/CH002/fader', 'console/GRP2/fader'], 'every', 'read']]);
+applyMode(context, 'trim-write', 'cut', sets[0]);
+assert.deepEqual(calls.splice(0), [], 'a cut has no trim');
+applyMode(context, 'off', undefined, sets[0]);
+assert.ok(calls.splice(0).every(([keys]) => keys === 'all'), 'SET ALL stays every track');
+
+let kept = null;
+context.store.edit = (label, mutate) => { kept = { sets: { OLD: ['CH009'] } }; mutate([], kept); };
+context.store.take = () => ({ sets: { OLD: ['CH009'] } });
+assert.equal(keepNamedSet(context, ' rhythm '), false, 'nothing picked and no set of that name');
+assert.equal(keepNamedSet(context, 'old'), true);
+assert.deepEqual(kept.sets, {});
+context.selection.keys = new Set([tracks[0].key, tracks[1].key]);
+assert.equal(keepNamedSet(context, 'rhythm'), true);
+assert.deepEqual(kept.sets, { OLD: ['CH009'], RHYTHM: ['CH001'] });
+context.store.passOpen = true;
+assert.equal(keepNamedSet(context, 'later'), false, 'not while a pass is open');
 console.log('modes: passed');

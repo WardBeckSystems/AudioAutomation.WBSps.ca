@@ -96,6 +96,8 @@ Three columns, each set on its own:
 
 | Control | Does |
 |---|---|
+| ACT ON | what the column keys act on: the picked tracks (or all), a sub-group, a GCA group, or a named set |
+| SET NAME and SET | keep the channels of the picked tracks as a named set of the take; with none picked, take that set away |
 | SAFE | playback never moves the selected tracks |
 | TALK ARM | playback may open talk and microphone keys; off by default |
 | ABS | a trimmed control goes back to the take |
@@ -205,8 +207,12 @@ Recalls are written in the take as a record. Playback moves recorded control val
 
 ## 9. Keys on the console strips
 
-Each channel strip has **TOUCH, LATCH, OFF, SAFE** under SOLO. They set that channel in the editor, and the editor
-lights them. Both must run in the same browser, and the editor must be open.
+Each channel strip has **OFF, READ, TOUCH, LATCH, WRITE, SAFE** under SOLO. They set that channel in the editor, and
+the editor lights them. Both must run in the same browser, and the editor must be open. A strip that is being written
+says **WRITING**. WRITE falls back at the end of the run, and a WRITE left over from an editor that was closed is not
+armed again.
+
+The keys set the controls of the channel that have a track in the take, each as soon as it has one.
 
 ![Strip](images/strip.png)
 
