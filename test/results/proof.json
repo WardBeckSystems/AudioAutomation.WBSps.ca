@@ -6,20 +6,20 @@
    "unit": "tests",
    "status": "skipped",
    "why": "no test/module-test.json: this module is not tested",
-   "date": "2026-12-26T13:37:29Z",
-   "fingerprint": "ab1c89d4a650087b57d9f1f766dae69c8ad30ef76b76d6e0c1676f28eabd358a",
-   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
-   "moduleCommit": "f7b8203a52d9d6c9fe5b08d4458802353606a2b1",
+   "date": "2026-12-27T02:44:16Z",
+   "fingerprint": "0e69d0098ce157c821dc4eb16584436f94a12a8c6a2b8f09a76ba18753eebaf9",
+   "shellCommit": "41e9a89719c64a253f50f5d66430210eb3c17537",
+   "moduleCommit": "837690c8e04e4f36c6224740671ca489d152a946",
    "tools": {
     "node": "24.11",
     "chrome": "159",
     "vite": "8.3.8"
    },
-   "dependencies": "c6700de883cf"
+   "dependencies": "e626321f1032"
   }
  },
  "sets": {
-  "c6700de883cf": [
+  "e626321f1032": [
    "AudioAutomation.WBSps.ca/LICENSE",
    "AudioAutomation.WBSps.ca/NOTICE",
    "AudioAutomation.WBSps.ca/README.md",
@@ -33,6 +33,8 @@
    "AudioAutomation.WBSps.ca/docs/images/takes.png",
    "AudioAutomation.WBSps.ca/docs/images/timeline.png",
    "AudioAutomation.WBSps.ca/docs/images/transport.png",
+   "AudioAutomation.WBSps.ca/midi/README.md",
+   "AudioAutomation.WBSps.ca/midi/profile.json",
    "AudioAutomation.WBSps.ca/module-interface.json",
    "AudioAutomation.WBSps.ca/module.json",
    "AudioAutomation.WBSps.ca/sdk/cues.ts",

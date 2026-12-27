@@ -6,6 +6,6 @@ Written by a real run of the tests (tools/proofs.mjs, format 1). Do not edit. A 
 
 | Check | Result | Date (UTC) | Fingerprint | XTM commit | Note |
 |---|---|---|---|---|---|
-| tests | SKIPPED | 2026-12-26T13:37:29Z | ab1c89d4a650 | ec40e7198b | no test/module-test.json: this module is not tested |
+| tests | SKIPPED | 2026-12-27T02:44:16Z | 0e69d0098ce1 | 41e9a89719 | no test/module-test.json: this module is not tested |
 
 Tool versions of the last run: {"node":"24.11","chrome":"159","vite":"8.3.8"}
