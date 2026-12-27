@@ -38,7 +38,7 @@ assert.equal(chunks, midi[11]);
 assert.equal(chunks, 3);
 assert.ok(midi.join(',').includes('144,64,90'), 'the note is on');
 assert.ok(!midi.join(',').includes('255,84,5'), 'no time of day: no SMPTE offset');
-// 14:03:22.5 UTC at 25 frames: the offset names it, and the time codes of the EDL do too.
+// 14:03:22.5 UTC (Coordinated Universal Time) at 25 frames: the offset names it, and the time codes of the EDL do too.
 const dated = { ...take, started: 20000 * 86400 + 50602.5, frameRate: 25 };
 assert.ok(toMidi(dated).join(',').includes(`255,84,5,${1 << 5 | 14},3,22,12,50`));
 assert.match(toDecisionList(dated), /"tc":"14:03:24:00"/);
