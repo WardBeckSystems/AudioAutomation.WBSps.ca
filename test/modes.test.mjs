@@ -66,7 +66,7 @@ assert.equal(talk.attributes['aria-pressed'], 'true');
 stop();
 assert.equal(host.children.length, 0);
 
-// Sets of channels: a sub-group and a GCA group of the console, and named sets (one inside another).
+// Sets of channels: a sub-group and a GCA (Group Control Amplifier) group of the console, and named sets (one inside another).
 const present = (id, control, kind, value) => ({ address: { device: 'console', id, control }, kind, value, from: 'tap' });
 const desk = [
   present('CH001', 'fader', 'level', -10), present('CH001', 'sub-2', 'switch', true), present('CH001', 'gca', 'choice', 0),
