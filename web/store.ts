@@ -31,6 +31,8 @@ interface Pass {
   originals: Map<string, Track | undefined>;
   stretches: Map<string, { to: number }>;
   orderBefore: string[];
+  /** The markers as the pass found them; adding one makes a new list. */
+  markersBefore: Meta['markers'];
   /** This pass noted the start of the take; `frameRate` was the take's before. */
   noted?: { frameRate: number };
 }
@@ -240,7 +242,7 @@ export function createStore(): PassStore {
   function beginPass(): number {
     if (pass) return pass.number;
     meta.passes++;
-    pass = { number: meta.passes, originals: new Map(), stretches: new Map(), orderBefore: list.map((track) => track.key) };
+    pass = { number: meta.passes, originals: new Map(), stretches: new Map(), orderBefore: list.map((track) => track.key), markersBefore: meta.markers };
     return pass.number;
   }
 
@@ -253,9 +255,12 @@ export function createStore(): PassStore {
     notify();
   }
 
+  /** A marker stays whatever becomes of its pass, and its time is counted from the start: the start stays with it. */
+  const marked = (done: Pass): boolean => meta.markers !== done.markersBefore;
+
   /** Takes back the start that a pass noted, when the pass keeps nothing. */
   function forgetStart(done: Pass): void {
-    if (!done.noted) return;
+    if (!done.noted || marked(done)) return;
     meta.started = null;
     meta.frameRate = done.noted.frameRate;
   }
@@ -272,7 +277,7 @@ export function createStore(): PassStore {
       const step = undoSteps[undoSteps.length - 1];
       step.metaBefore.passes = done.number - 1;
       step.metaAfter.passes = done.number;
-      if (done.noted) {
+      if (done.noted && !marked(done)) {
         Object.assign(step.metaBefore, { started: null, frameRate: done.noted.frameRate });
         Object.assign(step.metaAfter, { started: meta.started, frameRate: meta.frameRate });
       }

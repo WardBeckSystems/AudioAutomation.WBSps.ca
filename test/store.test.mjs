@@ -37,7 +37,39 @@ const settle = (milliseconds = 0) => new Promise((resolve) => setTimeout(resolve
   store.undo();
   assert.deepEqual([store.take().started, store.take().frameRate], [null, 30]);
   store.redo();
-  assert.equal(store.take().started, 1000);
+  assert.deepEqual([store.take().started, store.take().frameRate], [1000, 25]);
+}
+
+// A take that already holds moves takes no start: their times were counted from another second 0.
+{
+  const store = createStore();
+  store.beginPass();
+  store.record(fader(-6, -10), 1);
+  store.commitPass();
+  store.beginPass();
+  store.setStart(1000, 25);
+  store.commitPass();
+  assert.equal(store.take().started, null);
+}
+
+// A marker stays when its pass keeps nothing else, is thrown away or is undone, and so does the start it counts from.
+{
+  const store = createStore();
+  store.beginPass();
+  store.setStart(1000, 25);
+  store.addMarker({ time: 1, label: 'CUE 1' });
+  store.commitPass();
+  assert.deepEqual([store.take().started, store.take().markers.length, store.take().passes], [1000, 1, 0]);
+  for (const end of ['abortPass', 'commitPass']) {
+    const other = createStore();
+    other.beginPass();
+    other.setStart(1000, 25);
+    other.record(fader(-6, -10), 1);
+    other.addMarker({ time: 1, label: 'CUE 1' });
+    other[end]();
+    other.undo();
+    assert.deepEqual([other.take().started, other.take().markers.length], [1000, 1], end);
+  }
 }
 
 {

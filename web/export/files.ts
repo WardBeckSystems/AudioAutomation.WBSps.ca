@@ -25,12 +25,24 @@ const LARGEST_STRING = 2000;
 
 const two = (value: number): string => String(value).padStart(2, '0');
 
+/** The frame that a time is in: what the time codes of the files and the offset of the .mid file both name. */
+function frameAt(seconds: number, frameRate: number): { hours: number; minutes: number; seconds: number; frames: number; hundredths: number } {
+  const total = Math.max(0, seconds);
+  const whole = Math.floor(total);
+  const minutes = Math.floor(whole / 60) % 60;
+  const position = (total - whole) * frameRate;
+  // The small addition keeps a time made from a frame number inside that frame; it never reaches the next second.
+  let frames = Math.min(Math.ceil(frameRate) - 1, Math.floor(position + 1e-4));
+  // Drop frame has no frame 0 and 1 in the first second of nine minutes out of ten.
+  if (frameRate === 29.97 && whole % 60 === 0 && minutes % 10 !== 0 && frames < 2) frames = 2;
+  const hundredths = Math.max(0, Math.min(99, Math.floor((position - Math.floor(position + 1e-4)) * 100)));
+  return { hours: Math.floor(whole / 3600) % 24, minutes, seconds: whole % 60, frames, hundredths };
+}
+
 /** Hours:minutes:seconds:frames; time of day in UTC when the start of the take is known. */
 export function timeCode(seconds: number, frameRate: number, started: number | null = null): string {
-  const total = Math.max(0, seconds + (started ?? 0));
-  const frames = Math.floor((total % 1) * frameRate + 1e-4);
-  const whole = Math.floor(total);
-  return `${two(Math.floor(whole / 3600) % 24)}:${two(Math.floor(whole / 60) % 60)}:${two(whole % 60)}:${two(frames)}`;
+  const at = frameAt(seconds + (started ?? 0), frameRate);
+  return `${two(at.hours)}:${two(at.minutes)}:${two(at.seconds)}:${two(at.frames)}`;
 }
 
 /** The file name of a take, without extension: project, title and version, safe on every system. */
@@ -235,20 +247,15 @@ function chunk(messages: Message[]): number[] {
 
 /**
  * The SMPTE (Society of Motion Picture and Television Engineers) offset of a MIDI file: the time of day of its first
- * tick, as hours (with the frame rate in the two bits above), minutes, seconds, frames and hundredths of a frame. It is
- * the same time of day as the time codes of the EDL and as the time reference of the SPROCKETS Broadcast WAVE files.
+ * tick, as hours (with the frame rate in the two bits above), minutes, seconds, frames and hundredths of a frame. It
+ * names the same frame as the time codes of the EDL.
  */
 function smpteOffset(started: number, frameRate: number): number[] {
   const rateBits = frameRate === 24 ? 0 : frameRate === 25 ? 1 : frameRate === 29.97 ? 2 : 3;
   const framesEachSecond = rateBits === 0 ? 24 : rateBits === 1 ? 25 : 30;
-  const whole = Math.floor(started);
-  const hours = Math.floor(whole / 3600) % 24, minutes = Math.floor(whole / 60) % 60, seconds = whole % 60;
-  const position = (started - whole) * framesEachSecond;
-  let frames = Math.floor(position + 1e-4);
-  // Drop frame has no frame 0 and 1 in the first second of nine minutes out of ten.
-  if (rateBits === 2 && seconds === 0 && minutes % 10 !== 0 && frames < 2) frames = 2;
-  const hundredths = Math.max(0, Math.min(99, Math.floor((position - Math.floor(position + 1e-4)) * 100)));
-  return [rateBits << 5 | hours, minutes, seconds, frames, hundredths];
+  // A rate that MIDI has no code for (an imported take) is counted at the rate of the code written.
+  const at = frameAt(started, Math.ceil(frameRate) === framesEachSecond ? frameRate : framesEachSecond);
+  return [rateBits << 5 | at.hours, at.minutes, at.seconds, at.frames, at.hundredths];
 }
 
 /**

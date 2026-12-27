@@ -268,3 +268,22 @@ console.log('player: passed');
   assert.deepEqual([store.take().started, store.take().frameRate], [5000, 25]);
   console.log('player, start of the take: pass');
 }
+
+// RUN notes the start at once, without waiting for a tick; not when record is off.
+{
+  for (const recording of [true, false]) {
+    const store = createStore();
+    const clock = makeClock();
+    clock.frameRate = 25;
+    Object.defineProperty(clock, 'zeroTimeOfDay', { get: () => 5000 });
+    const noted = [];
+    const player = createPlayer({ ...store, setStart: (started) => noted.push(started) }, clock, []);
+    player.recording = recording;
+    noted.length = 0;
+    player.halt();
+    clock.play = () => { clock.running = true; };   // a clock that says nothing on play
+    player.run();
+    assert.deepEqual(noted, recording ? [5000] : []);
+  }
+  console.log('player, start on run: pass');
+}

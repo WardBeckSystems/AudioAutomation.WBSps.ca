@@ -42,6 +42,23 @@ assert.ok(!midi.join(',').includes('255,84,5'), 'no time of day: no SMPTE offset
 const dated = { ...take, started: 20000 * 86400 + 50602.5, frameRate: 25 };
 assert.ok(toMidi(dated).join(',').includes(`255,84,5,${1 << 5 | 14},3,22,12,50`));
 assert.match(toDecisionList(dated), /"tc":"14:03:24:00"/);
+// The offset and the time codes name one frame at each rate, also 29.97, where drop frame skips frames 0 and 1.
+const offsetAndTimeCode = (started, frameRate) => {
+  const bytes = toMidi({ ...take, started, frameRate });
+  const at = bytes.findIndex((byte, place) => byte === 255 && bytes[place + 1] === 84 && bytes[place + 2] === 5);
+  const [hours, minutes, seconds, frames] = bytes.slice(at + 3, at + 8);
+  const two = (value) => String(value).padStart(2, '0');
+  return [hours >> 5, [hours & 31, minutes, seconds, frames].map(two).join(':'), timeCode(0, frameRate, started)];
+};
+const day = 20000 * 86400;
+assert.deepEqual(offsetAndTimeCode(day + 50602.9, 29.97), [2, '14:03:22:26', '14:03:22:26']);
+assert.deepEqual(offsetAndTimeCode(day + 50602.9, 30000 / 1001), [3, '14:03:22:26', '14:03:22:26']);
+assert.deepEqual(offsetAndTimeCode(day + 50460.01, 29.97), [2, '14:01:00:02', '14:01:00:02']);
+assert.deepEqual(offsetAndTimeCode(day + 50602.5, 24), [0, '14:03:22:12', '14:03:22:12']);
+assert.deepEqual(offsetAndTimeCode(day + 10.999999, 25), [1, '00:00:10:24', '00:00:10:24']);
+assert.deepEqual(offsetAndTimeCode(day + 10.999999, 30), [3, '00:00:10:29', '00:00:10:29']);
+assert.deepEqual(offsetAndTimeCode(day + 10.9, 60), [3, '00:00:10:27', '00:00:10:54']);
+assert.deepEqual(offsetAndTimeCode(-5.5, 25), [1, '00:00:00:00', '00:00:00:00']);
 
 const lines = toDecisionList(take).trim().split('\n');
 const changedLine = (place, change) => lines.map((line, at) => at === place ? JSON.stringify({ ...JSON.parse(line), ...change }) : line).join('\n');
