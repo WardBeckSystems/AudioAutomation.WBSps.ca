@@ -1,6 +1,9 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
-/** The AUTOMATION panel: mode keys per control kind, SET ALL, safes, talk arm, return time and writing lamps. */
+/** The AUTOMATION panel: mode keys per control kind, for the picked tracks or a set of channels, SET ALL, safes, talk
+ *  arm, return time and writing lamps. */
 import { modeGroupOf } from '../model.ts';
+import { channelSets, controlsOfChannels } from '../channel-sets.ts';
+import type { ChannelSet } from '../channel-sets';
 import type { Context, Mode, ModeGroup, Panel } from '../model';
 
 export const modeGroups: readonly ModeGroup[] = ['fader', 'cut', 'soft-switch'];
@@ -35,9 +38,19 @@ const keysOfGroup = (context: Context, group: ModeGroup): string[] => {
     .map((track) => track.key);
 };
 
-/** Sets a mode in one column, for the picked tracks or all; SET ALL (no column) sets every track, picked or not. */
-export const applyMode = (context: Context, mode: Mode, only?: ModeGroup): void => {
+const presentOf = (context: Context) => (context.sources ?? []).flatMap((source) => source.present());
+
+/** Sets a mode in one column, for a set of channels, the picked tracks or all; SET ALL (no column) sets every track,
+ *  picked or not. */
+export const applyMode = (context: Context, mode: Mode, only?: ModeGroup, set?: ChannelSet): void => {
   const modeKey = modeKeys.find((candidate) => candidate.mode === mode)!;
+  if (only && set) {
+    const controls = controlsOfChannels(set.ids, context.store.tracks(), presentOf(context));
+    const keys = [...controls].filter(([, group]) => group === only && modeKey.groups.includes(group)).map(([key]) => key);
+    // 'every': the column is already chosen here, and a control that has not moved yet is not known to the player.
+    if (keys.length) context.player.setMode(keys, 'every', mode);
+    return;
+  }
   for (const group of only ? [only] : modeGroups) {
     if (!modeKey.groups.includes(group)) continue;
     if (!only || context.selection.keys.size === 0) context.player.setMode('all', group, mode);
@@ -48,9 +61,28 @@ export const applyMode = (context: Context, mode: Mode, only?: ModeGroup): void 
   }
 };
 
-/** The modes now found among the tracks of a column (empty when the column has no track). */
-export const modesOfGroup = (context: Context, group: ModeGroup): Set<Mode> =>
-  new Set(keysOfGroup(context, group).map((key) => context.player.mode(key)));
+/** The modes now found among the tracks of a column (empty when the column has no track). With `controls` (those of a
+ *  set of channels), among those. */
+export const modesOfGroup = (context: Context, group: ModeGroup, controls?: ReadonlyMap<string, ModeGroup>): Set<Mode> => {
+  const keys = controls ? [...controls].filter(([, found]) => found === group).map(([key]) => key) : keysOfGroup(context, group);
+  return new Set(keys.map((key) => context.player.mode(key)));
+};
+
+/** Keeps the channels of the picked tracks as a named set of the take; with no track picked, takes that set away.
+ *  Gives false when nothing was done (no name, or a pass is open: an edit would end it). */
+export const keepNamedSet = (context: Context, name: string): boolean => {
+  const clean = name.trim().toUpperCase();
+  if (!clean || clean === '__PROTO__' || context.store.passOpen) return false;
+  const ids = [...new Set(context.store.tracks().filter((track) => context.selection.keys.has(track.key)).map((track) => track.address.id))];
+  // A set named as a channel is named would stand in for that channel, in itself and in every other set.
+  if (ids.length && (/^(CH|GRP|AUX|GCA)\d+$/.test(clean) || ids.includes(clean))) return false;
+  if (!ids.length && !Object.hasOwn(context.store.take().sets, clean)) return false;
+  context.store.edit(`set ${clean}`, (_, take) => {
+    if (ids.length) take.sets = { ...take.sets, [clean]: ids };
+    else take.sets = Object.fromEntries(Object.entries(take.sets).filter(([each]) => each !== clean));
+  });
+  return true;
+};
 
 export const allSelectedSafe = (context: Context): boolean =>
   context.selection.keys.size > 0 && [...context.selection.keys].every((key) => context.player.safes.has(key));
@@ -97,17 +129,63 @@ export const modesPanel: Panel = {
     const chosen = new Map<ModeGroup, Mode>();
     let frame = 0;
     const later = (): void => { if (!frame) frame = requestAnimationFrame(render); };
+    /* The set of channels the column keys act on ('' = the picked tracks, or all), and the sets there are. */
+    let chosenSet = '';
+    let sets: ChannelSet[] = [];
+    const theSet = (): ChannelSet | undefined => sets.find((each) => each.value === chosenSet);
     const choose = (mode: Mode, only?: ModeGroup): void => {
-      if (context.selection.keys.size === 0) {
+      const set = only ? theSet() : undefined;
+      if (!set && context.selection.keys.size === 0) {
         const modeKey = modeKeys.find((candidate) => candidate.mode === mode)!;
         for (const group of only ? [only] : modeGroups) if (modeKey.groups.includes(group)) chosen.set(group, mode);
       }
-      applyMode(context, mode, only);
+      applyMode(context, mode, only, set);
       later();
     };
 
     const target = element('div', 'au-screen au-target');
     target.title = 'What the keys act on: the selected tracks, or all';
+
+    const setRow = element('div', 'au-row au-mode-sets');
+    const setLegend = element('span', 'au-legend', 'ACT ON');
+    setLegend.title = 'The column keys act on this: the picked tracks, a group, a GCA group or a named set of channels';
+    const setList = element('select', 'au-screen au-set-list');
+    setList.title = setLegend.title;
+    const setName = element('input', 'au-screen au-set-name');
+    setName.placeholder = 'SET NAME';
+    setName.maxLength = 40;
+    setName.title = 'The name of a set of channels';
+    const keepSet = keyButton('SET', 'Keeps the channels of the picked tracks under this name, with the take. With no track picked, takes the set of this name away', () => {
+      if (!keepNamedSet(context, setName.value)) return;
+      const named = `named:${setName.value.trim().toUpperCase()}`;
+      if (context.selection.keys.size) chosenSet = named;
+      else if (chosenSet === named) chosenSet = '';
+      setName.value = '';
+      lookForSets();
+    });
+    setList.addEventListener('change', () => { chosenSet = setList.value; later(); });
+    setRow.append(setLegend, setList, setName, keepSet);
+
+    let setsShown = '';
+    function lookForSets(): void {
+      const before = theSet();
+      sets = channelSets(context.store.take().sets, presentOf(context));
+      /* A chosen set that went away stays chosen, with no channel in it: the keys must not widen to every track. */
+      if (chosenSet && !theSet()) {
+        sets.push({ value: chosenSet, lettering: before?.lettering ?? chosenSet.replace('named:', ''), ids: [] });
+      }
+      const signature = JSON.stringify(sets.map((each) => [each.value, each.lettering]));
+      if (signature !== setsShown) {
+        setsShown = signature;
+        setList.replaceChildren(...[{ value: '', lettering: 'PICKED OR ALL' }, ...sets].map((each) => {
+          const option = element('option', '', each.lettering);
+          option.value = each.value;
+          return option;
+        }));
+      }
+      setList.value = chosenSet;
+      later();
+    }
 
     const columns = element('div', 'au-mode-columns');
     const columnKeys: { group: ModeGroup; mode: Mode; button: HTMLButtonElement }[] = [];
@@ -166,7 +244,7 @@ export const modesPanel: Panel = {
     const writingLegend = element('span', 'au-legend', 'WRITING');
     writingLegend.title = 'Tracks being written now';
     const lamps = element('div', 'au-lamps');
-    host.append(target, columns, setAll, options, writingLegend, lamps);
+    host.append(target, setRow, columns, setAll, options, writingLegend, lamps);
 
     const pressed = (button: HTMLButtonElement, state: 'true' | 'false' | 'mixed'): void => {
       button.setAttribute('aria-pressed', state);
@@ -195,17 +273,19 @@ export const modesPanel: Panel = {
     function render(): void {
       frame = 0;
       const selected = context.selection.keys.size;
-      target.textContent = selected ? `${selected} SELECTED` : 'ALL TRACKS';
+      const set = theSet();
+      const controls = set && controlsOfChannels(set.ids, context.store.tracks(), presentOf(context));
+      target.textContent = set ? set.lettering : selected ? `${selected} SELECTED` : 'ALL TRACKS';
       const found = new Map(modeGroups.map((group) => {
-        const modes = modesOfGroup(context, group);
+        const modes = modesOfGroup(context, group, controls);
         const remembered = chosen.get(group);
-        if (!modes.size && !selected && remembered) modes.add(remembered);
+        if (!modes.size && !selected && !set && remembered) modes.add(remembered);
         return [group, modes] as const;
       }));
       for (const { group, mode, button } of columnKeys) {
         const modes = found.get(group)!;
         pressed(button, !modes.has(mode) ? 'false' : modes.size === 1 ? 'true' : 'mixed');
-        button.disabled = selected > 0 && modes.size === 0;
+        button.disabled = (selected > 0 || set !== undefined) && modes.size === 0;
       }
       for (const { modeKey, button } of setAllKeys) {
         const sets = modeKey.groups.map((group) => found.get(group)!).filter((modes) => modes.size);
@@ -227,8 +307,12 @@ export const modesPanel: Panel = {
       context.clock.subscribe(later)
     ];
     render();
+    lookForSets();
+    // The console tells of a new assignment only when asked.
+    const looking = setInterval(lookForSets, 1000);
 
     return () => {
+      clearInterval(looking);
       for (const stop of stops) stop();
       if (frame) cancelAnimationFrame(frame);
       host.replaceChildren();
