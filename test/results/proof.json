@@ -6,20 +6,20 @@
    "unit": "tests",
    "status": "skipped",
    "why": "no test/module-test.json: this module is not tested",
-   "date": "2026-12-27T02:44:16Z",
-   "fingerprint": "0e69d0098ce157c821dc4eb16584436f94a12a8c6a2b8f09a76ba18753eebaf9",
-   "shellCommit": "41e9a89719c64a253f50f5d66430210eb3c17537",
-   "moduleCommit": "837690c8e04e4f36c6224740671ca489d152a946",
+   "date": "2026-12-28T10:06:15Z",
+   "fingerprint": "0781f4cb80970568cd5903a3e7712befb1de3e91b5fbef689b23985019d47fac",
+   "shellCommit": "79035fb45620088712e332b8bd3c509efa43c865",
+   "moduleCommit": "7e62050c6623800e968d9271c624e91cdd21323a",
    "tools": {
     "node": "24.11",
     "chrome": "159",
     "vite": "8.3.8"
    },
-   "dependencies": "e626321f1032"
+   "dependencies": "5d517d6d7a29"
   }
  },
  "sets": {
-  "e626321f1032": [
+  "5d517d6d7a29": [
    "AudioAutomation.WBSps.ca/LICENSE",
    "AudioAutomation.WBSps.ca/NOTICE",
    "AudioAutomation.WBSps.ca/README.md",
@@ -65,12 +65,14 @@
    "AudioAutomation.WBSps.ca/test/sdk.test.mjs",
    "AudioAutomation.WBSps.ca/test/statebase.test.mjs",
    "AudioAutomation.WBSps.ca/test/store.test.mjs",
+   "AudioAutomation.WBSps.ca/test/strips.test.mjs",
    "AudioAutomation.WBSps.ca/test/timeline.test.mjs",
    "AudioAutomation.WBSps.ca/test/transport.test.mjs",
    "AudioAutomation.WBSps.ca/test/tutorial.test.mjs",
    "AudioAutomation.WBSps.ca/web/automation.css",
    "AudioAutomation.WBSps.ca/web/bucket.css",
    "AudioAutomation.WBSps.ca/web/bucket.ts",
+   "AudioAutomation.WBSps.ca/web/channel-sets.ts",
    "AudioAutomation.WBSps.ca/web/clock.ts",
    "AudioAutomation.WBSps.ca/web/dots.ts",
    "AudioAutomation.WBSps.ca/web/edit.ts",
