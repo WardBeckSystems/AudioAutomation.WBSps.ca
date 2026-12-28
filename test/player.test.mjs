@@ -264,3 +264,41 @@ assert.deepEqual(trimPass(0.1, 'relative').written, fine.written);
 }
 
 console.log('player: passed');
+
+// A clock that knows the time of day gives the take its start, as soon as it knows it.
+{
+  const store = createStore();
+  const clock = makeClock();
+  clock.frameRate = 25;
+  let zero = null;
+  Object.defineProperty(clock, 'zeroTimeOfDay', { get: () => zero });
+  const player = createPlayer(store, clock, []);
+  player.recording = true;
+  clock.to(1);
+  assert.equal(store.take().started, null, 'the clock does not know the time of day yet');
+  zero = 5000;
+  clock.to(2);
+  player.incoming(move(-6, -10));
+  player.recording = false;
+  assert.deepEqual([store.take().started, store.take().frameRate], [5000, 25]);
+  console.log('player, start of the take: pass');
+}
+
+// RUN notes the start at once, without waiting for a tick; not when record is off.
+{
+  for (const recording of [true, false]) {
+    const store = createStore();
+    const clock = makeClock();
+    clock.frameRate = 25;
+    Object.defineProperty(clock, 'zeroTimeOfDay', { get: () => 5000 });
+    const noted = [];
+    const player = createPlayer({ ...store, setStart: (started) => noted.push(started) }, clock, []);
+    player.recording = recording;
+    noted.length = 0;
+    player.halt();
+    clock.play = () => { clock.running = true; };   // a clock that says nothing on play
+    player.run();
+    assert.deepEqual(noted, recording ? [5000] : []);
+  }
+  console.log('player, start on run: pass');
+}

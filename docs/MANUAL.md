@@ -232,6 +232,16 @@ no such control yet keeps its WRITE past the end of a run, and its first control
 LOCATE or an edit **leads**: it alone plays to the controls and records. The others follow its time and receive its take
 when a pass is closed or an edit is made. Using one of them gives it the lead.
 
+**Time of day.** The first pass of an empty take notes the time of day of its second 0: by the SPROCKETS time code
+when it is followed, else by this computer's clock. The `tc` of the EDL, CSV and TEXT files is then time of day (UTC,
+Coordinated Universal Time), as the time reference of the SPROCKETS audio files is, and the `.mid` file carries the same
+time code as its SMPTE offset. The editor itself still shows take time, which counts from zero.
+
+**Only the first pass lines up with the audio.** A take has one start. STOP holds take time and LOCATE moves it, while
+the time of day runs on: after either, the time codes of a later pass are wrong by the difference. To match audio files,
+record one take in one pass. A first pass that ends before SPROCKETS has answered (under half a second, on a working
+network) leaves the take without a time of day.
+
 RUN, STOP and LOCATE belong to the editor; they are never sent to the Tap. Time does not run backwards by itself: a
 small step back of SPROCKETS holds the time, a large one is not followed. A locate closes the open pass and keeps it.
 

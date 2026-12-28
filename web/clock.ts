@@ -126,6 +126,8 @@ export interface ClockEnvironment {
   now: () => number;
   /** Runs `task` again and again; gives the way to stop. */
   every: (milliseconds: number, task: () => void) => () => void;
+  /** The time of day in seconds since 1970; left out: the clock of this machine. */
+  wall?: () => number;
 }
 
 const browser: ClockEnvironment = {
@@ -226,8 +228,19 @@ export function createClock(tap: string, environment: ClockEnvironment = browser
   const stopTicks = environment.every(TICK_MILLISECONDS, tick);
   void poll();
 
+  /** See Clock.zeroTimeOfDay. SPROCKETS tells the time of day only: the date is the one nearest to this machine's clock. */
+  const zeroTimeOfDay = (): number | null => {
+    const byMachine = (environment.wall?.() ?? Date.now() / 1000) - current();
+    if (source() !== 'sprockets') return byMachine;
+    // Running, locked and rolling, but no answer yet since play or locate: wait for it.
+    if (origin === null) return null;
+    const ofDay = ((origin % DAY_SECONDS) + DAY_SECONDS) % DAY_SECONDS;
+    return Math.round((byMachine - ofDay) / DAY_SECONDS) * DAY_SECONDS + ofDay;
+  };
+
   return {
     get time() { return current(); },
+    get zeroTimeOfDay() { return zeroTimeOfDay(); },
     get running() { return running; },
     get source() { return source(); },
     get discontinuity() { return discontinuity; },

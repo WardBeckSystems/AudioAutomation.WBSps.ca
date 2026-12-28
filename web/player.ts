@@ -266,6 +266,13 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
     }
   };
 
+  /** Tells the take the time of day of its second 0, as soon as the clock knows it. */
+  const noteStart = (): void => {
+    if (!inPass || !recording || !clock.running) return;
+    const started = clock.zeroTimeOfDay;
+    if (typeof started === 'number') store.setStart(started, clock.frameRate);
+  };
+
   const openPass = (): void => {
     // An edit or an undo of the takes ends the pass of the store.
     if (inPass && !store.passOpen) forgetPass();
@@ -319,6 +326,7 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
     if (located || started) ramps.clear();
     if (running && recording) openPass();
     if (running) {
+      noteStart();
       for (const key of writers.keys()) flush(key, time);
       follow();
     } else if (located) follow();
@@ -455,6 +463,7 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
       if (recording) openPass();
       else learn();
       if (!clock.running) moveClock(() => clock.play());
+      noteStart();
       follow();
       tell();
     },

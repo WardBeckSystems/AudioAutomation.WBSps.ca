@@ -68,6 +68,7 @@ export function linkWindows(inner: Clock, store: Store, wire: Wire, now: () => n
     get time() { return inner.time; },
     get running() { return inner.running; },
     get source() { return inner.source; },
+    get zeroTimeOfDay() { return inner.zeroTimeOfDay; },
     get frameRate() { return inner.frameRate; },
     set frameRate(rate: number) { inner.frameRate = rate; },
     play() { lead(); inner.play(); sayClock(); },

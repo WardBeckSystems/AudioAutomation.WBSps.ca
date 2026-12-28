@@ -34,6 +34,18 @@ function editorWindow(wire) {
   return { desk, store, player, clock: link.clock, link, close() { link.leave(); inner.dispose(); } };
 }
 
+test('the linked clock passes on the time of day', () => {
+  const inner = createChaseClock();
+  Object.defineProperty(inner, 'zeroTimeOfDay', { get: () => 5000, configurable: true });
+  const link = linkWindows(inner, createStore(), wires()());
+  try {
+    assert.equal(link.clock.zeroTimeOfDay, 5000);
+  } finally {
+    link.leave();
+    inner.dispose();
+  }
+});
+
 test('two windows share the time code and only the leading one plays', async () => {
   const wire = wires();
   const first = editorWindow(wire);

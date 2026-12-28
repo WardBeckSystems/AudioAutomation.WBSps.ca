@@ -8,6 +8,70 @@ const KEY = 'console/CH001/fader';
 const times = (store) => store.track(KEY).events.map((event) => [event.time, event.value]);
 const settle = (milliseconds = 0) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
+// The start of a take is noted once, in the first pass of an empty take, and goes with that pass.
+{
+  const store = createStore();
+  store.setStart(1000, 25);
+  assert.equal(store.take().started, null, 'not without a pass');
+  store.beginPass();
+  store.setStart(1000, 25);
+  store.commitPass();
+  assert.equal(store.take().started, null, 'a pass that kept nothing notes nothing');
+  store.beginPass();
+  store.setStart(1000, 25);
+  store.record(fader(-6, -10), 1);
+  store.abortPass();
+  assert.deepEqual([store.take().started, store.take().frameRate], [null, 30]);
+  store.beginPass();
+  store.setStart(1000, 25);
+  store.setStart(2000, 24);
+  store.record(fader(-6, -10), 1);
+  store.commitPass();
+  assert.deepEqual([store.take().started, store.take().frameRate], [1000, 25]);
+  store.beginPass();
+  store.setStart(3000, 24);
+  store.record(fader(-3), 2);
+  store.commitPass();
+  assert.equal(store.take().started, 1000);
+  store.undo();
+  store.undo();
+  assert.deepEqual([store.take().started, store.take().frameRate], [null, 30]);
+  store.redo();
+  assert.deepEqual([store.take().started, store.take().frameRate], [1000, 25]);
+}
+
+// A take that already holds moves takes no start: their times were counted from another second 0.
+{
+  const store = createStore();
+  store.beginPass();
+  store.record(fader(-6, -10), 1);
+  store.commitPass();
+  store.beginPass();
+  store.setStart(1000, 25);
+  store.commitPass();
+  assert.equal(store.take().started, null);
+}
+
+// A marker stays when its pass keeps nothing else, is thrown away or is undone, and so does the start it counts from.
+{
+  const store = createStore();
+  store.beginPass();
+  store.setStart(1000, 25);
+  store.addMarker({ time: 1, label: 'CUE 1' });
+  store.commitPass();
+  assert.deepEqual([store.take().started, store.take().markers.length, store.take().passes], [1000, 1, 0]);
+  for (const end of ['abortPass', 'commitPass']) {
+    const other = createStore();
+    other.beginPass();
+    other.setStart(1000, 25);
+    other.record(fader(-6, -10), 1);
+    other.addMarker({ time: 1, label: 'CUE 1' });
+    other[end]();
+    other.undo();
+    assert.deepEqual([other.take().started, other.take().markers.length], [1000, 1], end);
+  }
+}
+
 {
   const store = createStore();
   let notices = 0;

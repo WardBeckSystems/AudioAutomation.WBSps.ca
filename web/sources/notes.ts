@@ -10,7 +10,7 @@
  * (`over` is not used: on an event it means a ramp that starts there.)
  *
  * Delay: a change comes after the sound by about NOTE_DELAY_SECONDS (a chord: CHORD_DELAY_SECONDS), plus the network.
- * A change has no time of its own, so this file cannot take the delay out.
+ * Each change names that delay (`delay`), and the recorder stamps it that much earlier; the network's part stays in.
  */
 import type { Address, Change, ControlKind, Source, Value } from '../model';
 import type { AnalysisWindow } from '../../../Scanalyzers.WBSps.ca/web/engine';

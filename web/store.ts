@@ -31,6 +31,10 @@ interface Pass {
   originals: Map<string, Track | undefined>;
   stretches: Map<string, { to: number }>;
   orderBefore: string[];
+  /** The markers as the pass found them; adding one makes a new list. */
+  markersBefore: Meta['markers'];
+  /** This pass noted the start of the take; `frameRate` was the take's before. */
+  noted?: { frameRate: number };
 }
 
 const DATABASE = 'wbs-automation';
@@ -238,8 +242,27 @@ export function createStore(): PassStore {
   function beginPass(): number {
     if (pass) return pass.number;
     meta.passes++;
-    pass = { number: meta.passes, originals: new Map(), stretches: new Map(), orderBefore: list.map((track) => track.key) };
+    pass = { number: meta.passes, originals: new Map(), stretches: new Map(), orderBefore: list.map((track) => track.key), markersBefore: meta.markers };
     return pass.number;
+  }
+
+  function setStart(started: number, frameRate: number): void {
+    // A take that already holds moves keeps what it has: their times were counted from another second 0.
+    if (!pass || meta.started !== null || pass.orderBefore.length || !Number.isFinite(started)) return;
+    pass.noted = { frameRate: meta.frameRate };
+    meta.started = started;
+    meta.frameRate = frameRate;
+    notify();
+  }
+
+  /** A marker stays whatever becomes of its pass, and its time is counted from the start: the start stays with it. */
+  const marked = (done: Pass): boolean => meta.markers !== done.markersBefore;
+
+  /** Takes back the start that a pass noted, when the pass keeps nothing. */
+  function forgetStart(done: Pass): void {
+    if (!done.noted || marked(done)) return;
+    meta.started = null;
+    meta.frameRate = done.noted.frameRate;
   }
 
   function commitPass(): void {
@@ -247,11 +270,17 @@ export function createStore(): PassStore {
     const done = pass;
     pass = null;
     // A pass that wrote nothing is not counted.
-    if (!keep(`PASS ${done.number}`, done.originals, done.orderBefore, copyMeta(meta))) meta.passes--;
-    else {
+    if (!keep(`PASS ${done.number}`, done.originals, done.orderBefore, copyMeta(meta))) {
+      meta.passes--;
+      forgetStart(done);
+    } else {
       const step = undoSteps[undoSteps.length - 1];
       step.metaBefore.passes = done.number - 1;
       step.metaAfter.passes = done.number;
+      if (done.noted && !marked(done)) {
+        Object.assign(step.metaBefore, { started: null, frameRate: done.noted.frameRate });
+        Object.assign(step.metaAfter, { started: meta.started, frameRate: meta.frameRate });
+      }
     }
     notify();
   }
@@ -268,6 +297,7 @@ export function createStore(): PassStore {
     }
     place(list);
     meta.passes = done.number - 1;
+    forgetStart(done);
     notify();
   }
 
@@ -396,6 +426,7 @@ export function createStore(): PassStore {
       return events[Math.max(0, countUpTo(events, time) - 1)].value;
     },
     beginPass,
+    setStart,
     commitPass,
     abortPass,
     get passOpen() { return pass !== null; },
