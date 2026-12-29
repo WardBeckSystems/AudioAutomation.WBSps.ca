@@ -16,6 +16,7 @@ import { routingSource } from './sources/routing';
 import { intercomSource } from './sources/intercom';
 import { statebaseSource } from './sources/statebase';
 import { notesSource } from './sources/notes';
+import { followRecording } from './notes-follow';
 import { transportPanel } from './panels/transport';
 import { modesPanel } from './panels/modes';
 import { timelinePanel } from './panels/timeline';
@@ -62,6 +63,12 @@ const startSources = (): void => {
 };
 startSources();
 setInterval(linkStrips(store, player, localStorage), 250);
+followRecording(player);
+/* A console window says when a pointer is down on one of its faders or knobs (XTM src/core/hand-on-control.ts). */
+window.addEventListener('storage', (event) => {
+  if (event.key !== 'xtm.automation.hand.v1' || event.newValue === null) return;
+  player.hand(event.newValue.startsWith('down'));
+});
 
 /** The page goes: the pass is kept, and every key this page holds down is let go. */
 window.addEventListener('pagehide', () => {

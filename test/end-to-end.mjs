@@ -9,7 +9,8 @@
  */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
@@ -92,6 +93,15 @@ function answer(method, path, body, since) {
   }
   if (path === '/api/params/history') return { rev: revision, changes: history.filter((change) => change.rev > since) };
   if (path === '/api/sprockets') return { lock: false, state: 'stop' };
+  if (path === '/api/journal') {
+    const tai = (seconds) => String(Date.UTC(2026, 11, 28, 12) / 1000 + 37 + seconds);
+    return {
+      recording: false, file: '/audio/2026-12-28 12-00-00.edl.jsonl', count: 2, opened: { tai: tai(0) },
+      state: { '/api/faders': { channels: [{ ch: 1, label: 'KICK', level_db: -10, on: true }] } },
+      events: [{ 'n': 1, tai: tai(1), path: '/api/faders', body: { ch: 1, level_db: -30 }, from: 'page' },
+        { 'n': 2, tai: tai(2), path: '/api/coms/talk', body: { station: 1, talk: true }, from: 'turret' }]
+    };
+  }
   return undefined;
 }
 
@@ -116,6 +126,31 @@ const server = createServer((request, response) => {
       response.end();
     }
   });
+});
+/* The listening socket of a flow (/api/egress/<flow>): a hello, then stereo float32 sound, silent until `sounding`. */
+let sounding = false;
+const listeners = new Set();
+const frame = (opcode, payload) => {
+  const head = payload.length < 126 ? Buffer.from([0x80 | opcode, payload.length]) : Buffer.alloc(4);
+  if (payload.length >= 126) { head.writeUInt8(0x80 | opcode, 0); head.writeUInt8(126, 1); head.writeUInt16BE(payload.length, 2); }
+  return Buffer.concat([head, payload]);
+};
+server.on('upgrade', (request, socket) => {
+  if (!request.url.startsWith('/api/egress/')) { socket.destroy(); return; }
+  const accept = createHash('sha1').update(`${request.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64');
+  socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+  socket.write(frame(1, Buffer.from(JSON.stringify({ found: true, label: 'PROGRAM', rate: 48000 }))));
+  let sample = 0;
+  const timer = setInterval(() => {
+    const sound = new Float32Array(2 * 4800);
+    for (let place = 0; place < 4800; place++, sample++) sound[2 * place] = sound[2 * place + 1] = sounding ? 0.5 * Math.sin(2 * Math.PI * 440 * sample / 48000) : 0;
+    socket.write(frame(2, Buffer.from(sound.buffer)));
+  }, 100);
+  listeners.add(socket);
+  const end = () => { clearInterval(timer); listeners.delete(socket); socket.destroy(); };
+  socket.on('error', end);
+  socket.on('close', end);
+  socket.on('data', (data) => { if ((data[0] & 0x0f) === 8) end(); });
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
@@ -351,6 +386,10 @@ try {
   const total = await lines();
 
   await typeInto('.au-takes input[data-field="title"]', 'END TO END');
+  const takeNames = () => evaluate(`[...document.querySelectorAll('.au-takes .au-take-list .au-item')].map((item) => item.textContent)`);
+  // Each pass that was kept is already a version.
+  assert.ok((await takeNames()).length >= 2, `versions saved by the passes: ${await takeNames()}`);
+  proved(`each kept pass is saved as a version (${(await takeNames()).length})`);
   await press('.au-takes', 'SAVE');
   await sleep(600);
   assert.equal(await text('.au-state'), 'VERSION 1');
@@ -358,11 +397,75 @@ try {
   await sleep(3000);
   await press('.au-takes', 'NEW');
   await sleep(700);
+  // The take read back from the journal is not known to be saved, so NEW asks.
+  if (await lines()) await press('body', 'LEAVE IT');
+  await sleep(700);
   assert.equal(await lines(), 0);
-  await click(`document.querySelector('.au-takes .au-take-list .au-item')`);
+  await click(`[...document.querySelectorAll('.au-takes .au-take-list .au-item')].find((item) => item.textContent.startsWith('END') && item.textContent.endsWith(' V1'))`);
   await sleep(900);
   assert.equal(await lines(), total);
   proved('SAVE, reload, NEW, load the take again: the same lines');
+
+  // RECORD starts note finding; a note and a fader move then stand on one time code.
+  await press('.au-takes', 'NEW');
+  await sleep(700);
+  const downloads = mkdtempSync(join(tmpdir(), 'automation-downloads-'));
+  await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
+  await press('.au-transport', 'RECORD');
+  await sleep(1500);
+  assert.equal(listeners.size, 1, 'RECORD did not start note finding');
+  sounding = true;
+  await sleep(1500);
+  desk.channels[0].level_db = -7;
+  await sleep(1500);
+  sounding = false;
+  await sleep(1000);
+  await press('.au-transport', 'STOP');
+  await press('.au-transport', 'RECORD');
+  await sleep(900);
+  assert.equal(listeners.size, 0, 'note finding went on after RECORD was off');
+  const rowsNow = () => evaluate(`[...document.querySelectorAll('.au-edl-line')].filter((row) => !row.hidden).map((row) => [...row.children].map((cell) => cell.textContent))`);
+  const rows = await rowsNow();
+  const noteRow = rows.find((row) => row[3].startsWith('NOTE.V') && !row.includes('PRESET'));
+  const faderRow = rows.find((row) => row[3] === 'CH001' && row.join(' ').includes('-7'));
+  assert.ok(noteRow && faderRow, `no note or no fader move: ${rows.map((row) => row.join(' ')).join(' | ')}`);
+  assert.ok(rows.every((row) => /^\d\d:\d\d:\d\d$/.test(row[2])), 'a line with no time of day');
+  console.log(`    note  ${noteRow.join(' ')}\n    fader ${faderRow.join(' ')}`);
+  proved('RECORD starts note finding; notes and console events stand on one time code with the time of day');
+  await typeInto('.au-locate-field', faderRow[1]);
+  await sleep(700);
+  await press('.au-takes', 'MIDI');
+  await press('.au-takes', 'EDL');
+  await sleep(900);
+  assert.deepEqual(readdirSync(downloads).map((name) => name.slice(name.indexOf('.'))).sort(), ['.edl.jsonl', '.mid']);
+  proved('.mid and .edl.jsonl download');
+  if (shots) {
+    mkdirSync(shots, { recursive: true });
+    writeFileSync(join(shots, 'notes-and-moves.png'), Buffer.from((await send('Page.captureScreenshot')).data, 'base64'));
+  }
+  rmSync(downloads, { recursive: true, force: true });
+  await press('.au-takes', 'TAP LOG');
+  await sleep(700);
+  if ((await rowsNow()).some((row) => row[3].startsWith('NOTE'))) await press('body', 'LEAVE IT');
+  await sleep(900);
+  const logged = await rowsNow();
+  assert.deepEqual(logged.map((row) => [row[2], row[3]]), [['12:00:00', 'CH001'], ['12:00:00', 'JOURNAL.COMS.TALK'], ['12:00:01', 'CH001'], ['12:00:02', 'JOURNAL.COMS.TALK']]);
+  await locateStart();
+  await sleep(500);
+  posts = [];
+  await press('.au-transport', 'RUN');
+  await sleep(3500);
+  await press('.au-transport', 'STOP');
+  assert.ok(posted('/api/faders', (body) => body.ch === 1 && body.level_db === -30).length, 'the journalled move was not played');
+  assert.equal(posted('/api/coms', () => true).length, 0, 'a command of the journal was sent');
+  proved('TAP LOG loads the journal of the Tap, plays its moves and sends no other command of it');
+  await press('.au-transport', 'FULL SCREEN');
+  await sleep(500);
+  assert.equal(await evaluate('!!document.fullscreenElement'), true);
+  await press('.au-transport', 'FULL SCREEN');
+  await sleep(500);
+  assert.equal(await evaluate('!!document.fullscreenElement'), false);
+  proved('FULL SCREEN fills the screen and leaves it');
 
   if (shots) {
     mkdirSync(shots, { recursive: true });

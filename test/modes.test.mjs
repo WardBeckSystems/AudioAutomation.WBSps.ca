@@ -8,6 +8,8 @@ const column = (group) => modeKeys.filter((modeKey) => modeKey.groups.includes(g
 assert.deepEqual(modeGroups.map(column), [
   'OFF WRITE READ LATCH TOUCH T.WR T.RD T.LT T.TC',
   'OFF WRITE READ LATCH TOUCH',
+  'OFF WRITE READ LATCH T.WR T.RD T.LT',
+  'OFF WRITE READ LATCH TOUCH',
   'OFF WRITE READ LATCH'
 ]);
 

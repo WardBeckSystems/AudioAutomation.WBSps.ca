@@ -4,7 +4,7 @@ import './bucket.css';
 
 export function buildAutomationBucket(host: HTMLElement): void {
   const editor = new URL('automation.html', document.baseURI).href;
-  host.innerHTML = '<div class="au-bucket"><button type="button" class="wbs-key au-pop" title="Open the editor in a window of its own, to fill a screen">POP OUT</button><iframe class="au-frame" title="Audio automation editor"></iframe></div>';
+  host.innerHTML = '<div class="au-bucket"><button type="button" class="wbs-key au-pop" title="Open the editor in a window of its own, to fill a screen">POP OUT</button><iframe class="au-frame" title="Audio automation editor" allow="fullscreen; midi"></iframe></div>';
   host.querySelector<HTMLIFrameElement>('iframe')!.src = editor;
   host.querySelector('button')!.addEventListener('click', () => {
     // the editor has its window: the console leaves this view (user, 2026-12-25; lower-unit-switcher.ts). A window the

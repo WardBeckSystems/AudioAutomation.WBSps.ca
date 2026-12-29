@@ -21,12 +21,12 @@ type Fields = Record<string, unknown>;
 interface Send { 'level_db': number; 'pre': boolean; 'on': boolean }
 interface Strip extends Fields { 'label'?: string; 'aux'?: Send[]; 'subs'?: boolean[]; 'filt_module'?: string; 'comp_module'?: string }
 interface Master { 'level_db': number; 'on': boolean; 'gca'?: number }
-interface Desk { 'channels'?: (Strip & { 'ch': number })[]; 'groups'?: (Strip & { 'group': number })[]; 'aux_masters'?: Master[]; 'gcas'?: Master[] }
-interface Modules { 'racks'?: Record<string, { 'on'?: boolean; 'keyed'?: boolean; 'key_db'?: number; 'settings'?: Fields }> }
+export interface Desk { 'channels'?: (Strip & { 'ch': number })[]; 'groups'?: (Strip & { 'group': number })[]; 'aux_masters'?: Master[]; 'gcas'?: Master[] }
+export interface Modules { 'racks'?: Record<string, { 'on'?: boolean; 'keyed'?: boolean; 'key_db'?: number; 'settings'?: Fields }> }
 
 interface Range { unit?: string; minimum?: number; maximum?: number }
 /** One control as it is now, and how to set it. */
-interface Control extends Range {
+export interface Control extends Range {
   address: Address;
   kind: ControlKind;
   label?: string;
@@ -113,7 +113,7 @@ function addMaster(add: Add, id: string, owner: Fields, master: Master, limits: 
   add(id, 'mute', 'switch', !master.on, (value) => ({ ...owner, on: !value }));
 }
 
-function deskControls(desk: Desk): Map<string, Control> {
+export function deskControls(desk: Desk): Map<string, Control> {
   const { controls, add } = collector('/api/faders');
   desk.channels?.forEach((strip) => addStrip(add, channelId(strip.ch), { ch: strip.ch }, strip));
   desk.groups?.forEach((strip) => addStrip(add, `GRP${strip.group}`, { group: strip.group }, strip));
@@ -123,7 +123,7 @@ function deskControls(desk: Desk): Map<string, Control> {
 }
 
 /** The controls of the equaliser and compressor module of each strip, under the strip's own id. */
-function moduleControls(desk: Desk, modules: Modules): Map<string, Control> {
+export function moduleControls(desk: Desk, modules: Modules): Map<string, Control> {
   const { controls, add } = collector('/api/racks');
   const strips: [string, Strip][] = [
     ...(desk.channels ?? []).map((strip): [string, Strip] => [channelId(strip.ch), strip]),

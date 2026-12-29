@@ -64,6 +64,7 @@ function mount(host: HTMLElement, context: Context): () => void {
       ${key('notes', 'NOTES', 'Listen for notes in the audio')}
       ${key('time-code', 'MTC OUT', 'Send MIDI Time Code from this clock, so that other machines follow it')}
       <select class="au-screen au-time-code" aria-label="MIDI output for the time code" hidden></select>
+      ${key('full-screen', 'FULL SCREEN', 'The editor over the whole screen; press again, or Escape, to leave')}
     </div>
     <div class="au-row au-sources"></div>`;
 
@@ -164,6 +165,7 @@ function mount(host: HTMLElement, context: Context): () => void {
     press(button('local-zero'), localZero);
     rateButtons.forEach((element) => press(element, Number(element.dataset.rate) === clock.frameRate));
     press(button('notes'), noteListening());
+    press(button('full-screen'), !!host.ownerDocument.fullscreenElement);
   }
 
   function run(): void {
@@ -228,6 +230,12 @@ function mount(host: HTMLElement, context: Context): () => void {
       takeRate = rate;
       if (store.take().frameRate !== rate && !store.passOpen) store.edit('FRAME RATE', (_tracks, take) => { take.frameRate = rate; });
       else takeRate = store.take().frameRate;
+    },
+    'full-screen': () => {
+      const page = host.ownerDocument;
+      // A browser that refuses (a frame that may not) leaves the key as it is, with the reason on it.
+      void (page.fullscreenElement ? page.exitFullscreen() : page.documentElement.requestFullscreen())
+        .catch(() => { button('full-screen').title = 'This window may not fill the screen: use POP OUT first'; });
     },
     undo: () => history('undo'),
     redo: () => history('redo'),

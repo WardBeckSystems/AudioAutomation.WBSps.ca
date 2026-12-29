@@ -12,13 +12,14 @@
  * - A track started in the open pass has no earlier recording: a released control stays where the hand left it.
  * - A release is written at the time of the release; the return time is only how the control travels there.
  * - Trim modes: the offset is the hand position less the recording at that time, never a sum of steps, so it cannot
- *   grow with the tick rate. Points are written at the times of the recorded events, not at the times of the ticks.
- *   An offset that was written into the take is set back to zero, so it is never applied a second time.
+ *   grow with the tick rate. It is written to the trim layer beside the moves (take.ts); the moves stay as they were.
+ *   A write in another mode takes the layer away where it writes, so that what was written is what plays.
  * - `offsetType` 'absolute': the control goes back to the recording. 'relative': TRIM TOUCH keeps the offset until
  *   stop, and every trim offset written is carried on to the end of the take.
  */
-import { modeGroupOf, trackKey } from './model.ts';
-import type { AutomationEvent, Change, Clock, Mode, ModeGroup, Player, Source, Store, Value } from './model';
+import { GROUPS_OF_MODE, MODE_GROUPS, modeGroupOf, trackKey } from './model.ts';
+import { offsetValue, trimAt } from './take.ts';
+import type { AutomationEvent, Change, Clock, Mode, ModeGroup, Player, Source, Store, TrimPoint, Value } from './model';
 
 export type AutomationPlayer = Player;
 
@@ -29,8 +30,9 @@ const ECHO_SECONDS = 2;
 const LOCATE_SECONDS = 2;
 /** Points of one touch that are no further apart than this are joined by a straight line in playback. */
 const GLIDE_SECONDS = 0.5;
-const EVERY_GROUP: readonly ModeGroup[] = ['fader', 'cut', 'soft-switch'];
-const hasTouch = (group: ModeGroup): boolean => group !== 'soft-switch';
+const hasTouch = (group: ModeGroup): boolean => GROUPS_OF_MODE.touch.includes(group);
+/** A pointer that never came up again (its window went away) lets go after this long, in milliseconds. */
+const LONGEST_HAND_MILLISECONDS = 60000;
 
 /** One control that is being written in the open pass. */
 interface Writer { upTo: number; gesture: number }
@@ -41,7 +43,7 @@ const same = (first: Value | undefined, second: Value | undefined): boolean =>
   typeof first === 'number' && typeof second === 'number' ? Math.abs(first - second) < 0.05 : first === second;
 
 export function createPlayer(store: Store, clock: Clock, sources: readonly Source[]): AutomationPlayer {
-  const defaults = new Map<ModeGroup, Mode>(EVERY_GROUP.map((group) => [group, hasTouch(group) ? 'touch' : 'latch']));
+  const defaults = new Map<ModeGroup, Mode>(MODE_GROUPS.map((group) => [group, hasTouch(group) ? 'touch' : 'latch']));
   const chosen = new Map<string, Mode>();
   /** The last change seen of each control: its address, kind, limits and lettering. */
   const seen = new Map<string, Change>();
@@ -49,12 +51,17 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
   const known = new Map<string, Value>();
   const sent = new Map<string, { value: Value; until: number }[]>();
   /** Controls that a hand is on; `timer` is missing when the hand was told to us by `touch`. */
-  const held = new Map<string, { gesture: number; timer?: ReturnType<typeof setTimeout> }>();
+  const held = new Map<string, { gesture: number; timer?: ReturnType<typeof setTimeout>; pointer?: boolean }>();
+  /** A pointer is down on a fader or knob of a console window; the timer lets go when it never comes up. */
+  let pointer: ReturnType<typeof setTimeout> | undefined;
+  let recallSafe: Player['recallSafe'] = () => false;
   const writers = new Map<string, Writer>();
   const ramps = new Map<string, Ramp>();
   const offsets = new Map<string, number>();
   /** Keys whose offset went into the open pass. */
   const trimWritten = new Set<string>();
+  /** The trim layers as they were when the pass opened. */
+  let layers = new Map<string, TrimPoint[]>();
   /** The recording as it was when the pass opened. Trim and return are measured from this, never from the new list. */
   let before = new Map<string, AutomationEvent[]>();
   const listeners = new Set<() => void>();
@@ -118,9 +125,13 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
     const { minimum = -Infinity, maximum = Infinity } = description(key) ?? {};
     return Math.round(Math.min(maximum, Math.max(minimum, value)) * 1000) / 1000;
   };
-  /** A recorded value with the trim offset of this control on it. */
-  const withOffset = (key: string, value: Value | undefined): Value | undefined =>
-    trimmed(key) && typeof value === 'number' ? limited(key, value + (offsets.get(key) ?? 0)) : value;
+  /** The trim layer's offset at a time, as it was before the open pass. */
+  const layerAt = (key: string, time: number): number => trimAt(inPass ? layers.get(key) : store.track(key)?.trim, time);
+  /** A recorded value with the trim offset of this control on it: the hand's in a trim mode, else the layer's. */
+  const withOffset = (key: string, value: Value | undefined, time: number): Value | undefined =>
+    offsetValue(description(key) ?? {}, value, (trimmed(key) ? offsets.get(key) : undefined) ?? layerAt(key, time));
+  /** The offset that a trim mode writes now. */
+  const offsetNow = (key: string, time: number): number => offsets.get(key) ?? layerAt(key, time);
 
   const write = (key: string, value: Value | undefined, time: number, gesture?: number): void => {
     const change = description(key);
@@ -128,19 +139,28 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
     store.record({ ...change, value, was: recorded(key, time) ?? change.was }, time, gesture);
   };
 
-  /** What a writing control says at a time: the hand, or the recording with the trim offset. */
-  const writtenValue = (key: string, time: number): Value | undefined =>
-    trimmed(key) ? withOffset(key, recorded(key, time) ?? known.get(key)) : known.get(key);
-
-  /** Writes a writing control up to a time: at each recorded time in the span, the hand or recording plus offset. */
+  /** Writes a writing control up to a time: the hand on the moves, or in a trim mode the offset on the layer. */
   const flush = (key: string, time: number): void => {
     const writer = writers.get(key);
     if (!writer || time < writer.upTo) return;
-    for (const event of before.get(key) ?? []) {
-      if (event.time <= writer.upTo || event.time > time) continue;
-      write(key, trimmed(key) ? withOffset(key, event.value) : known.get(key), event.time, writer.gesture);
+    if (trimmed(key)) store.recordTrim(key, offsetNow(key, time), time);
+    else {
+      for (const event of before.get(key) ?? []) {
+        if (event.time <= writer.upTo || event.time > time) continue;
+        write(key, known.get(key), event.time, writer.gesture);
+      }
+      if (layers.has(key)) store.recordTrim(key, 0, time);
     }
     writer.upTo = time;
+  };
+
+  /** The first write of a writer, at the time it starts. */
+  const writeNow = (key: string, time: number, gesture: number): void => {
+    if (trimmed(key)) store.recordTrim(key, offsetNow(key, time), time);
+    else {
+      write(key, known.get(key), time, gesture);
+      if (layers.has(key)) store.recordTrim(key, 0, time);
+    }
   };
 
   const startWriting = (key: string, gesture: number): void => {
@@ -148,7 +168,7 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
     ramps.delete(key);
     writers.set(key, { upTo: clock.time, gesture });
     if (trimmed(key)) trimWritten.add(key);
-    write(key, writtenValue(key, clock.time), clock.time, gesture);
+    writeNow(key, clock.time, gesture);
   };
 
   const send = (key: string, value: Value): void => {
@@ -174,7 +194,10 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
   const drivable = (key: string): boolean => {
     const change = description(key);
     if (!change || change.kind === 'note' || held.has(key) || player.safes.has(key)) return false;
+    // A command of the journal of the Audio Tap that names no control is there to be read (web/tap-journal.ts).
+    if (change.address.id.startsWith('JOURNAL.')) return false;
     if (change.momentary && !talkArmed) return false;
+    if (recallSafe(change.address)) return false;
     if (mode(key) === 'off' || mode(key) === 'write') return false;
     return !writers.has(key) || trimmed(key);
   };
@@ -205,11 +228,11 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
     for (const { key } of store.tracks()) {
       const ramp = ramps.get(key);
       if (!ramp) {
-        drive(key, withOffset(key, glided(key, time, recorded(key, time))));
+        drive(key, withOffset(key, glided(key, time, recorded(key, time)), time));
         continue;
       }
       const progress = returnSeconds > 0 ? (time - ramp.start) / returnSeconds : 1;
-      const target = recorded(key, time);
+      const target = withOffset(key, recorded(key, time), time);
       if (progress >= 1) ramps.delete(key);
       drive(key, progress < 1 && typeof target === 'number' && typeof ramp.from === 'number'
         ? limited(key, ramp.from + (target - ramp.from) * Math.max(0, progress))
@@ -221,10 +244,12 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
   const letGo = (key: string): void => {
     if (inPass) flush(key, clock.time);
     const wrote = writers.delete(key);
-    if (trimmed(key) && action(key) === 'touch') offsets.delete(key);
+    const trims = trimmed(key);
+    if (trims && action(key) === 'touch') offsets.delete(key);
     if (wrote) {
-      // A track with no earlier recording keeps the value of the hand.
-      write(key, recorded(key, clock.time), clock.time);
+      // A track with no earlier recording keeps the value of the hand; a trim goes back to the layer as it was.
+      if (trims) store.recordTrim(key, offsetNow(key, clock.time), clock.time);
+      else write(key, recorded(key, clock.time), clock.time);
       store.endStretch(key);
     }
     const from = known.get(key);
@@ -253,6 +278,7 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
     for (const key of trimWritten) offsets.delete(key);
     trimWritten.clear();
     before = new Map();
+    layers = new Map();
   };
 
   /** Takes in what each control is now, so that playback sends only what differs. */
@@ -278,6 +304,7 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
     if (inPass && !store.passOpen) forgetPass();
     if (inPass) return;
     before = new Map(store.tracks().map((track) => [track.key, track.events.map((event) => ({ ...event }))]));
+    layers = new Map(store.tracks().filter((track) => track.trim).map((track) => [track.key, track.trim!.slice()]));
     store.beginPass();
     inPass = true;
     learn();
@@ -292,11 +319,23 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
       for (const [key, writer] of writers) {
         flush(key, end);
         // Gives null when nothing changed, but takes the old events out up to the stop.
-        write(key, writtenValue(key, end), end, writer.gesture);
+        if (!trimmed(key)) write(key, known.get(key), end, writer.gesture);
       }
       if (player.offsetType === 'relative') {
         for (const key of trimWritten) {
-          for (const event of before.get(key) ?? []) if (event.time > end) write(key, withOffset(key, event.value), event.time);
+          // The difference that the hand made is carried on to the later points of the layer; its last value holds.
+          const carried = offsetNow(key, end) - layerAt(key, end);
+          store.recordTrim(key, offsetNow(key, end), end);
+          for (const point of layers.get(key) ?? []) if (point.time > end) store.recordTrim(key, point.offset + carried, point.time);
+        }
+      } else {
+        for (const key of trimWritten) store.recordTrim(key, layerAt(key, end), end);
+      }
+      // No note hangs after the pass: what sounds ends here.
+      for (const track of store.tracks()) {
+        const last = track.events[track.events.length - 1];
+        if (track.kind === 'note' && last && last.pass > 0 && last.value !== null && last.time <= end) {
+          write(track.key, null, end);
         }
       }
       store.commitPass();
@@ -307,10 +346,12 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
 
   /** A run is over: WRITE goes back to TOUCH, or to READ where there is no TOUCH. */
   const writeFallsBack = (): void => {
-    for (const [group, value] of defaults) if (value === 'write') defaults.set(group, hasTouch(group) ? 'touch' : 'read');
-    for (const [key, value] of chosen) {
-      if (value === 'write') chosen.set(key, hasTouch(groupOf(key) ?? 'fader') ? 'touch' : 'read');
-    }
+    const after = (value: Mode, group: ModeGroup): Mode =>
+      value === 'write' ? (hasTouch(group) ? 'touch' : 'read')
+        : value === 'trim-write' ? (GROUPS_OF_MODE['trim-touch'].includes(group) ? 'trim-touch' : 'trim-read')
+        : value;
+    for (const [group, value] of defaults) defaults.set(group, after(value, group));
+    for (const [key, value] of chosen) chosen.set(key, after(value, groupOf(key) ?? 'fader'));
   };
 
   const tick = (): void => {
@@ -364,6 +405,14 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
       talkArmed = value;
       tell();
     },
+    get recallSafe() { return recallSafe; },
+    set recallSafe(test: Player['recallSafe']) { recallSafe = test; },
+    hand(down) {
+      clearTimeout(pointer);
+      pointer = down ? setTimeout(() => player.hand(false), LONGEST_HAND_MILLISECONDS) : undefined;
+      if (down) return;
+      for (const [key, hand] of [...held]) if (hand.pointer) release(key);
+    },
     offsetType: 'absolute',
     following: false,
     safes: new Safes(),
@@ -371,12 +420,17 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
     writing: (key) => writers.has(key),
 
     setMode(keys, group, value) {
+      const allowed = GROUPS_OF_MODE[value];
       if (keys === 'all') {
-        const groups = group === 'every' ? EVERY_GROUP : [group];
+        // A mode that a kind does not have is not given to it.
+        const groups = (group === 'every' ? MODE_GROUPS : [group]).filter((each) => allowed.includes(each));
         for (const each of groups) defaults.set(each, value);
-        for (const key of [...chosen.keys()]) if (group === 'every' || groupOf(key) === group) chosen.delete(key);
+        for (const key of [...chosen.keys()]) if (groups.includes(groupOf(key) ?? 'fader')) chosen.delete(key);
       } else {
-        for (const key of keys) if (group === 'every' || groupOf(key) === group) chosen.set(key, value);
+        for (const key of keys) {
+          const kind = groupOf(key);
+          if ((group === 'every' || kind === group) && (!kind || allowed.includes(kind))) chosen.set(key, value);
+        }
       }
       const affected = keys === 'all' ? store.tracks().map((track) => track.key) : keys;
       for (const key of affected) {
@@ -421,7 +475,8 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
       }
 
       let hand = held.get(key);
-      if (!hand) held.set(key, hand = { gesture: ++gestures, timer: setTimeout(() => release(key), QUIET_SECONDS * 1000) });
+      if (!hand && pointer !== undefined) held.set(key, hand = { gesture: ++gestures, pointer: true });
+      else if (!hand) held.set(key, hand = { gesture: ++gestures, timer: setTimeout(() => release(key), QUIET_SECONDS * 1000) });
       else if (hand.timer !== undefined) {
         clearTimeout(hand.timer);
         hand.timer = setTimeout(() => release(key), QUIET_SECONDS * 1000);
@@ -431,15 +486,18 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
       known.set(key, change.value);
       if (trimmed(key) && typeof change.value === 'number') {
         const base = recorded(key, time) ?? previous;
-        if (typeof base === 'number') offsets.set(key, change.value - base);
+        if (typeof base === 'number') offsets.set(key, Math.round((change.value - base) * 1000) / 1000);
       }
       if (inPass && recording && action(key) !== 'off' && action(key) !== 'read') {
         if (!writers.has(key)) {
           writers.set(key, { upTo: time, gesture: hand.gesture });
           if (trimmed(key)) trimWritten.add(key);
         }
-        const value = trimmed(key) ? withOffset(key, recorded(key, time) ?? previous) : change.value;
-        store.record({ ...change, value: value ?? change.value, was: change.was ?? previous }, time, hand.gesture);
+        if (trimmed(key)) store.recordTrim(key, offsetNow(key, time), time);
+        else {
+          store.record({ ...change, was: change.was ?? previous }, time, hand.gesture);
+          if (layers.has(key)) store.recordTrim(key, 0, time);
+        }
       }
       tell();
     },

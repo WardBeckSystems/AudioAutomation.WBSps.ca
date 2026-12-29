@@ -22,20 +22,20 @@ const PAUSE_MILLISECONDS = 400;
 /** A request that has no answer after this many milliseconds is given up. */
 const PATIENCE_MILLISECONDS = 4000;
 /** Between the flows of a destination that sums more than one. */
-const JOIN = ' + ';
+export const JOIN = ' + ';
 
 type Path = '/api/matrix' | '/api/router';
 const PATHS: readonly Path[] = ['/api/matrix', '/api/router'];
 
 /** GET /api/matrix, with the field names of the Tap. */
-interface MatrixReply {
+export interface MatrixReply {
   inputs: { 'n': number; flow: string; label: string }[];
   outputs: { 'n': number; name: string }[];
   /** Crosspoints by input, then by output. */
   'xp': { on: boolean; 'db': number; 'ms': number }[][];
 }
 /** GET /api/router, with the field names of the Tap. */
-interface RouterReply {
+export interface RouterReply {
   outputs: { out: number; label: string; kind: 'out' | 'ins_ch' | 'ins_sg'; 'n': number; inputs: string[] }[];
 }
 
@@ -53,13 +53,13 @@ interface Reading {
 const digits = (number: number, width: number): string => String(number).padStart(width, '0');
 const address = (id: string, control: string): Address => ({ device: 'routing', id, control });
 
-const RETURN_ID = {
+export const RETURN_ID = {
   out: (number: number) => `RTR${digits(number, 2)}`,
   ins_ch: (number: number) => `INS${digits(number, 3)}`,
   ins_sg: (number: number) => `INSSG${number}`
 };
 
-function readMatrix(reply: MatrixReply): Reading[] {
+export function readMatrix(reply: MatrixReply): Reading[] {
   const readings: Reading[] = reply.inputs.map((input) =>
     ({ address: address(`MTXIN${digits(input['n'], 2)}`, 'source'), kind: 'choice', value: input.flow, label: input.label }));
   reply['xp'].forEach((row, inputPlace) => row.forEach((crosspoint, outputPlace) => {
@@ -74,7 +74,7 @@ function readMatrix(reply: MatrixReply): Reading[] {
   return readings;
 }
 
-function readRouter(reply: RouterReply): Reading[] {
+export function readRouter(reply: RouterReply): Reading[] {
   return reply.outputs.map((output) =>
     ({ address: address(RETURN_ID[output.kind](output['n']), 'source'), kind: 'choice', value: output.inputs.join(JOIN), label: output.label }));
 }
