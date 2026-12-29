@@ -9,6 +9,8 @@
 import { trackKey } from '../model.ts';
 import type { Change, Context, Panel } from '../model';
 import { key } from './takes.ts';
+import { recallSafeHolds } from '../recall-safes.ts';
+import type { TapSafe } from '../recall-safes';
 
 /** What GET /api/snapshot answers, as far as this panel reads it (the names are the Tap's own). */
 export interface TapSnapshots {
@@ -17,6 +19,8 @@ export interface TapSnapshots {
   /** The cue fired last, from 1; 0 before the first. */
   cue: number;
   recall: { sequence: number; number: number; fade_seconds: number } | null;
+  /** What no recall may move; playback holds to it too. */
+  safe?: TapSafe;
 }
 
 /** How long between two looks at the Tap, in milliseconds. */
@@ -143,6 +147,9 @@ function mount(host: HTMLElement, context: Context): () => void {
     const differs = JSON.stringify(next) !== JSON.stringify(answer);
     answer = next;
     if (next) {
+      // The last safes seen stay while the Tap is away.
+      const { safe } = next;
+      player.recallSafe = (address) => recallSafeHolds(safe, address);
       if (seen) snapshotEvents(seen, next).forEach(report);
       seen = next;
     }

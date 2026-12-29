@@ -36,7 +36,7 @@ const NOT_A_CONTROL = /^xtm\.(tap|params\.tap|logic\.tap)$|automation|look\.worn
 const SHARED = [/^xtm\.placement\.(v1|inputs)$/, /^xtm\.(sports|places)\.pick$/, /\.names$/, /\.(tapes|tapecols|tapeink)$/, /^wr\.(fallback|rowRx)$/, /^xtm\.coms\.keys$/];
 
 type Leaf = string[];
-interface Parameter {
+export interface Parameter {
   path: string;
   label: string;
   module: string;
@@ -87,7 +87,7 @@ function withLeaf(root: unknown, leaf: Leaf, value: Value): unknown {
 }
 
 /** "premix/2/gain" is PREMIX02 gain; "cinema/fader" is CINEMA fader. */
-function parameterAddress(parameter: Parameter): Address {
+export function parameterAddress(parameter: Parameter): Address {
   const [first = '', ...rest] = parameter.path.split('/');
   let id = first.toUpperCase();
   if (rest.length > 1 && /^\d+$/.test(rest[0]!)) id += rest.shift()!.padStart(2, '0');

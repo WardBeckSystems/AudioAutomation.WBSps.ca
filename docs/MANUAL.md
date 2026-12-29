@@ -27,7 +27,7 @@ The lamps at the top show which sources are on line: CONSOLE, ROUTING, INTERCOM,
 four need the Ward-Beck Audio Tap. The editor wears the same look as the console.
 
 Keep the editor open while you work: it does the recording. The take in hand is kept in the browser and comes back after
-a reload; **SAVE** makes a lasting version.
+a reload. Every recording pass that is kept is also saved as a new version, and **SAVE** makes one at any time.
 
 ## 2. Five minutes to a first pass
 
@@ -61,20 +61,23 @@ a reload; **SAVE** makes a lasting version.
 | LOCAL ZERO | show times counted from the local zero |
 | 24 · 25 · 29.97 DROP · 29.97 · 30 | frames each second |
 | UNDO · REDO | the last edit or pass; not while a pass is open |
-| NOTES | listen for notes, chord, tempo and beat in the audio |
+| NOTES | listen for notes, chord, tempo and beat in the audio; RECORD starts it by itself and ends it |
+| FULL SCREEN | the editor over the whole screen; again, or Escape, to leave. In the console bucket, use POP OUT first if the browser refuses |
 | MTC OUT and its list | send MIDI Time Code to the output you pick; nothing is sent before you pick |
 
 ## 4. Automation modes
 
 ![Automation](images/automation.png)
 
-Three columns, each set on its own:
+Five columns, one for each kind of control, each set on its own. A column has the modes its kind can take:
 
-| Column | Controls |
-|---|---|
-| FADERS | faders and levels: channel, send, monitor |
-| CUTS | mutes: channel, send, monitor |
-| SOFT SW | everything else: equaliser and dynamics keys, routes, solo, pan, settings |
+| Column | Controls | Modes |
+|---|---|---|
+| FADERS | channel faders and master levels | all nine |
+| CUTS | channel mutes | OFF, WRITE, READ, LATCH, TOUCH |
+| SENDS | send and monitor levels | OFF, WRITE, READ, LATCH, T.WR, T.RD, T.LT |
+| SEND CUTS | send and monitor mutes | OFF, WRITE, READ, LATCH, TOUCH |
+| SOFT SW | everything else: equaliser and dynamics keys, routes, solo, pan, settings | OFF, WRITE, READ, LATCH |
 
 | Mode | Playback | Recording |
 |---|---|---|
@@ -83,14 +86,20 @@ Three columns, each set on its own:
 | TOUCH | follows the take | while you hold the control; then it goes back |
 | LATCH | follows the take until touched | from the first touch until stop |
 | WRITE | replaced | from where time starts, touched or not |
-| T.WR | the take plus your offset | the offset, all the time |
-| T.RD | the take plus your offset | nothing new |
-| T.LT | the take plus your offset | the offset, from the first touch until stop |
-| T.TC | the take plus your offset | the offset while you hold |
+| T.WR | the take plus the trim | the trim, all the time |
+| T.RD | the take plus the trim | nothing new |
+| T.LT | the take plus the trim | the trim, from the first touch until stop |
+| T.TC | the take plus the trim | the trim while you hold |
 
-- Start: FADERS and CUTS are in TOUCH, SOFT SW in LATCH (soft switches have no TOUCH).
-- WRITE falls back to TOUCH (or READ) at the end of the run, so the next run does not write over everything.
-- The trim modes are for faders only.
+**The trim layer.** A trim is an offset in decibels kept beside the recorded moves, which it leaves as they are.
+Playback gives the move plus the offset, in every mode. **FOLD** (in EDIT) writes the layer of the picked tracks into
+their moves; **NO TRIM** takes it away. Other edits of a track fold its layer first. A move written over a trimmed
+stretch is what plays there. The CSV, TEXT, OTIO and MIDI files hold what plays; the EDL keeps moves and layer apart.
+
+- Start: FADERS, CUTS and SEND CUTS are in TOUCH, SENDS and SOFT SW in LATCH (they have no TOUCH).
+- WRITE falls back to TOUCH (or READ) at the end of the run, so the next run does not write over everything; T.WR falls
+  back to T.TC (or T.RD).
+- The trim modes are for levels only.
 - A column key acts on the **selected** tracks, or on all when none is selected. **SET ALL** acts on every track.
 - A half-lit key: the selected tracks are in different modes.
 
@@ -98,14 +107,15 @@ Three columns, each set on its own:
 |---|---|
 | ACT ON | what the column keys act on: the picked tracks (or all), a sub-group, a GCA group, or a named set. A chosen set that goes away stays chosen and empty |
 | SET NAME and SET | keep the channels of the picked tracks as a named set of the take; with none picked, take that set away |
-| SAFE | playback never moves the selected tracks |
+| SAFE | playback never moves the selected tracks. The recall safes of the Audio Tap hold against playback too |
 | TALK ARM | playback may open talk and microphone keys; off by default |
-| ABS | a trimmed control goes back to the take |
-| REL | the trim offset is kept and carried to the end of the take |
+| ABS | the trim layer is as before again where the pass ended |
+| REL | the offset is carried into the later points of the trim layer, to the end of the take |
 | RETURN − / + | how long a released TOUCH control takes to go back: 0 to 10 seconds, at first 1 |
 | WRITING | lamps for the tracks being written now |
 
-A control is let go half a second after its last move.
+A control is let go half a second after its last move. A finger or the mouse held on a fader or knob of a console
+window (same browser) holds it until it comes up, and its moves are one touch.
 
 ## 5. Timeline
 
@@ -138,7 +148,7 @@ Editing is refused (**STOP FIRST**) while a pass is open. **NOTHING FITS THERE**
 
 ![EDL](images/edl.png)
 
-Every event, in time order: number, time code, id, control, value before > value, name, pass. PRESET: the value before
+Every event, in time order: number, time code, time of day (UTC), id, control, value before > value, name, pass. PRESET: the value before
 the first move.
 
 | To | Do |
@@ -164,6 +174,7 @@ Acts on the selected tracks between **FROM** and **TO** (**NOW** takes the playh
 | A/B | the amount before this one, and back |
 | TRIM · CANCEL | do it · drop it |
 | CLEAR | take the moves in the range away |
+| FOLD · NO TRIM | write the trim layer into the moves · take the layer away |
 | EXTRACT | keep only the range |
 | THIN | fewer fader points: at most ten each second inside a touch |
 | COPY | the range of the first selected track onto the others |
@@ -184,12 +195,17 @@ Two modules side by side: **TAKES** (M5225) and **SNAPSHOTS** (M5226).
 | Control | Does |
 |---|---|
 | PROJECT, TITLE, COMMENT | names of the take |
-| SAVE | a new version in this browser; nothing is written over |
+| SAVE | a new version in this browser; nothing is written over. A kept recording pass saves one by itself |
 | NEW | an empty take in the same project |
 | The list | press a version to load it |
 | EDL | the master file, `.edl.jsonl` |
 | CSV · OTIO · MIDI · TEXT | spreadsheet · OpenTimelineIO markers · Standard MIDI File · a list to read |
 | IMPORT | load an `.edl.jsonl` file |
+| TAP LOG | load the commands that the Audio Tap journalled while SPROCKETS recorded (the running take, or the last one since the Tap started) |
+
+**The Tap's journal** holds commands whether or not the editor was open. Moves of the console, rack modules, router,
+matrix and parameters play back like recorded ones. Intercom, recorder and other commands are listed as `JOURNAL.…`
+events with their text; they are never sent.
 
 Saved versions live in the browser. Export the **EDL** to keep a take elsewhere.
 
@@ -207,14 +223,17 @@ Recalls are written in the take as a record. Playback moves recorded control val
 
 ## 9. Keys on the console strips
 
-Each channel strip has **OFF, READ, TOUCH, LATCH, WRITE, SAFE** under SOLO. They set that channel in the editor, and
-the editor lights them. Both must run in the same browser, and the editor must be open. A strip that is being written
-says **WRITING**. WRITE falls back at the end of the run, and a WRITE left over from an editor that was closed is not
-armed again.
+Each channel strip has **OFF, READ, TOUCH, LATCH, WRITE, SAFE** under SOLO, a **TRIM** key and a kind key. They set
+that channel in the editor, and the editor lights them. Both must run in the same browser, and the editor must be open.
+A strip that is being written says **WRITING**. WRITE falls back at the end of the run, and a WRITE left over from an
+editor that was closed is not armed again.
 
-A strip says WRITE while any control that its key set is still in WRITE. FADERS set to READ or WRITE in the editor
-lights the strip, and changes no other control of the channel; to put all of it in that mode from the strip, press another
-key first.
+The kind key steps through ALL, FADER, CUT, SEND, SEND CUT and SOFT (a sub-group strip: ALL, FADER, CUT, SOFT): the
+mode keys then set that kind of control alone. A press on ALL takes the choices by kind away. TRIM turns READ, TOUCH,
+LATCH and WRITE into T.RD, T.TC, T.LT and T.WR. A mode that the kind does not have is dark.
+
+A strip says WRITE while any control that its key set is still in WRITE. A change of the fader in the editor lights the
+strip and changes no other control of the channel.
 
 The keys set the controls of the channel that have a track in the take, each as soon as it has one. A channel with
 no such control yet keeps its WRITE past the end of a run, and its first control that gets a track is then written.
@@ -237,10 +256,11 @@ when it is followed, else by this computer's clock. The `tc` of the EDL, CSV and
 Coordinated Universal Time), as the time reference of the SPROCKETS audio files is, and the `.mid` file carries the same
 time code as its SMPTE offset. The editor itself still shows take time, which counts from zero.
 
-**Only the first pass lines up with the audio.** A take has one start. STOP holds take time and LOCATE moves it, while
-the time of day runs on: after either, the time codes of a later pass are wrong by the difference. To match audio files,
-record one take in one pass. A first pass that ends before SPROCKETS has answered (under half a second, on a working
-network) leaves the take without a time of day.
+**Every pass lines up with the audio.** STOP holds take time and LOCATE moves it, while the time of day runs on, so
+each pass notes its own time of day. The `tc` of an event is that of its pass, the `.mid` file places each event at its
+distance in the day from the take's start, and the EDL list shows the time of day beside the time code. A pass that
+ends before SPROCKETS has answered (under half a second, on a working network) has no time of day of its own and takes
+the take's.
 
 RUN, STOP and LOCATE belong to the editor; they are never sent to the Tap. Time does not run backwards by itself: a
 small step back of SPROCKETS holds the time, a large one is not followed. A locate closes the open pass and keeps it.

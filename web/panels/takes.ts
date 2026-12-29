@@ -6,6 +6,7 @@
  * Takes are kept in IndexedDB (the database of the browser).
  */
 import { exportFile, fileBase, fromDecisionList } from '../export/files.ts';
+import { readJournal, takeOfJournal } from '../tap-journal.ts';
 import type { ExportKind } from '../export/files';
 import type { Context, Panel, TakeFile } from '../model';
 import { ask } from '../../../src/app/ask.ts';
@@ -86,12 +87,13 @@ const FACE = `
     ${key('MIDI', 'Export a Standard MIDI (Musical Instrument Digital Interface) File', 'midi')}
     ${key('TEXT', 'Export the edit decision list to read', 'text')}
     ${key('IMPORT', 'Load an .edl.jsonl file', 'import')}
+    ${key('TAP LOG', 'Load the commands that the Audio Tap journalled while SPROCKETS recorded', 'journal')}
     <input type="file" accept=".jsonl" data-field="file" hidden>
   </div>
 `;
 
 function mount(host: HTMLElement, context: Context): () => void {
-  const { store, clock, selection } = context;
+  const { store, clock, player, selection } = context;
   host.innerHTML = FACE;
   const find = <Found extends Element>(query: string): Found => host.querySelector<Found>(query)!;
   const input = (name: string): HTMLInputElement => find<HTMLInputElement>(`input[data-field="${name}"]`);
@@ -99,6 +101,7 @@ function mount(host: HTMLElement, context: Context): () => void {
   const state = find<HTMLElement>('.au-state');
 
   let version = 0;
+  let passesKept = store.take().passes;
   let alive = true;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -155,6 +158,7 @@ function mount(host: HTMLElement, context: Context): () => void {
     return !unsaved() || ask('This take is not saved. Leave it?', 'LEAVE IT');
   };
   const show = (file: TakeFile, its: number): void => {
+    passesKept = file.passes;
     store.load(file);
     clock.frameRate = file.frameRate;
     clock.locate(0);
@@ -225,7 +229,21 @@ function mount(host: HTMLElement, context: Context): () => void {
     } catch (error) { failed('BAD FILE', error); }
   };
 
+  const loadJournal = async (): Promise<void> => {
+    if (!(await mayLeave())) return;
+    try {
+      const answer = await readJournal(context.tap);
+      if (!alive) return;
+      if (!answer.events.length) { say('NO TAP LOG', 'The Audio Tap has journalled no command since it started'); return; }
+      show(takeOfJournal(answer, clock.frameRate), 0);
+      kept = '';
+      paintState();
+      await paintTakes();
+    } catch (error) { failed('NO TAP LOG', error); }
+  };
+
   const actions: Record<string, () => void> = {
+    journal: () => void loadJournal(),
     save: () => void save(),
     new: newTake,
     edl: () => download('edl'),
@@ -250,6 +268,21 @@ function mount(host: HTMLElement, context: Context): () => void {
     });
   }
 
+  /* Each pass that is kept is saved as a new version of the take, so that no pass is lost with a reload and every one can
+     be gone back to. Only after this page has recorded: a take read back from the journal is not saved again. */
+  let recorded = false;
+  const stopPlayer = player.subscribe(() => { recorded ||= player.recording; });
+  let wasOpen = store.passOpen;
+  const keepPass = (): void => {
+    const ended = wasOpen && !store.passOpen;
+    wasOpen = store.passOpen;
+    if (wasOpen) return;
+    const { passes } = store.take();
+    const grew = passes > passesKept;
+    passesKept = passes;
+    if (ended && grew && recorded && !player.following) void save();
+  };
+  const stopKeeping = store.subscribe(keepPass);
   const guard = (event: BeforeUnloadEvent): void => { if (unsaved()) event.preventDefault(); };
   window.addEventListener('beforeunload', guard);
   const stopStore = store.subscribe(changed);
@@ -262,6 +295,8 @@ function mount(host: HTMLElement, context: Context): () => void {
     clearTimeout(timer);
     window.removeEventListener('beforeunload', guard);
     stopStore();
+    stopKeeping();
+    stopPlayer();
     host.replaceChildren();
   };
 }

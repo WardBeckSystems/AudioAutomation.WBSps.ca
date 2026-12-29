@@ -6,6 +6,7 @@
  * still holds them; event objects are never changed, only replaced.
  */
 import { trackKey } from './model.ts';
+import { offsetValue, trimAt } from './take.ts';
 import type { AutomationEvent, Change, Store, TakeFile, Track, Value } from './model';
 
 /** The store, with one thing the shared contract lacks. */
@@ -15,7 +16,7 @@ export interface PassStore extends Store {
   endStretch(key: string): void;
 }
 
-type Meta = Omit<TakeFile, 'format' | 'version' | 'tracks'>;
+type Meta = Omit<TakeFile, 'format' | 'version' | 'tracks' | 'passStarts'> & { passStarts: Record<number, number> };
 interface TrackChange { key: string; before?: Track; after?: Track }
 interface Step {
   label: string;
@@ -30,6 +31,7 @@ interface Pass {
   /** The read list: each written track as it was (undefined: the pass started it). */
   originals: Map<string, Track | undefined>;
   stretches: Map<string, { to: number }>;
+  trimStretches: Map<string, { to: number }>;
   orderBefore: string[];
   /** The markers as the pass found them; adding one makes a new list. */
   markersBefore: Meta['markers'];
@@ -44,10 +46,11 @@ const QUIET_MILLISECONDS = 800;
 const LONGEST_WAIT_MILLISECONDS = 4000;
 const UNDO_LIMIT = 200;
 
-const emptyMeta = (): Meta => ({ project: '', title: '', comment: '', started: null, frameRate: 30, passes: 0, markers: [], sets: {} });
+const emptyMeta = (): Meta => ({ project: '', title: '', comment: '', started: null, frameRate: 30, passes: 0, passStarts: {}, markers: [], sets: {} });
 const copyMeta = (meta: Meta): Meta => ({
   project: meta.project, title: meta.title, comment: meta.comment, started: meta.started, frameRate: meta.frameRate,
   passes: meta.passes,
+  passStarts: { ...meta.passStarts },
   markers: meta.markers.map((marker) => ({ ...marker })),
   sets: Object.fromEntries(Object.entries(meta.sets).map(([name, members]) => [name, [...members]]))
 });
@@ -108,7 +111,7 @@ export function createStore(): PassStore {
 
   function writable(track: Track): Track {
     if (owned.has(track)) return track;
-    const copy = { ...track, events: track.events.slice() };
+    const copy = { ...track, events: track.events.slice(), ...(track.trim ? { trim: track.trim.slice() } : {}) };
     list[list.indexOf(track)] = copy;
     byKey.set(copy.key, copy);
     owned.add(copy);
@@ -200,6 +203,36 @@ export function createStore(): PassStore {
     return event;
   }
 
+  function recordTrim(key: string, offset: number, time: number): void {
+    let track = byKey.get(key);
+    if (!pass || !track) return;
+    const at = Math.max(0, time);
+    const amount = Math.round(offset * 1000) / 1000;
+    let stretch = pass.trimStretches.get(key);
+    const points = track.trim ?? [];
+    // A first write, or one behind the last, starts a new stretch: only a point at this very time gives way.
+    const from = !stretch || at < stretch.to ? points.filter((point) => point.time < at).length : points.filter((point) => point.time <= stretch!.to).length;
+    const to = points.filter((point) => point.time <= at).length;
+    const before = trimAt(points.slice(0, from), at);
+    if (!stretch) pass.trimStretches.set(key, stretch = { to: at });
+    stretch.to = at;
+    const added = before === amount ? [] : [{ time: at, offset: amount, pass: pass.number }];
+    if (to - from === 0 && !added.length) return;
+    if (to - from === 1 && added.length && points[from]!.time === at && points[from]!.offset === amount) return;
+    if (!pass.originals.has(key)) {
+      pass.originals.set(key, track);
+      owned.delete(track);
+    }
+    track = writable(track);
+    const next = track.trim ?? [];
+    next.splice(from, Math.max(0, to - from), ...added);
+    if (next.length) track.trim = next;
+    else delete track.trim;
+    journal.touch(key, track.events.length);
+    redoSteps = [];
+    notify();
+  }
+
   /** Keeps a step for undo, from the tracks before to the tracks now. */
   function keep(label: string, befores: Map<string, Track | undefined>, orderBefore: string[], metaBefore: Meta): boolean {
     const changes: TrackChange[] = [];
@@ -242,16 +275,20 @@ export function createStore(): PassStore {
   function beginPass(): number {
     if (pass) return pass.number;
     meta.passes++;
-    pass = { number: meta.passes, originals: new Map(), stretches: new Map(), orderBefore: list.map((track) => track.key), markersBefore: meta.markers };
+    pass = { number: meta.passes, originals: new Map(), stretches: new Map(), trimStretches: new Map(), orderBefore: list.map((track) => track.key), markersBefore: meta.markers };
     return pass.number;
   }
 
   function setStart(started: number, frameRate: number): void {
-    // A take that already holds moves keeps what it has: their times were counted from another second 0.
-    if (!pass || meta.started !== null || pass.orderBefore.length || !Number.isFinite(started)) return;
-    pass.noted = { frameRate: meta.frameRate };
-    meta.started = started;
-    meta.frameRate = frameRate;
+    if (!pass || !Number.isFinite(started) || meta.passStarts[pass.number] !== undefined) return;
+    if (meta.started === null) {
+      // A take that already holds moves keeps what it has: their times were counted from another second 0.
+      if (pass.orderBefore.length) return;
+      pass.noted = { frameRate: meta.frameRate };
+      meta.started = started;
+      meta.frameRate = frameRate;
+    }
+    meta.passStarts[pass.number] = started;
     notify();
   }
 
@@ -269,8 +306,11 @@ export function createStore(): PassStore {
     if (!pass) return;
     const done = pass;
     pass = null;
+    if (![...done.originals].some(([key, original]) => byKey.get(key) !== original)) delete meta.passStarts[done.number];
+    const metaBefore = copyMeta(meta);
+    delete metaBefore.passStarts[done.number];
     // A pass that wrote nothing is not counted.
-    if (!keep(`PASS ${done.number}`, done.originals, done.orderBefore, copyMeta(meta))) {
+    if (!keep(`PASS ${done.number}`, done.originals, done.orderBefore, metaBefore)) {
       meta.passes--;
       forgetStart(done);
     } else {
@@ -297,6 +337,7 @@ export function createStore(): PassStore {
     }
     place(list);
     meta.passes = done.number - 1;
+    delete meta.passStarts[done.number];
     forgetStart(done);
     notify();
   }
@@ -310,6 +351,7 @@ export function createStore(): PassStore {
     const copies = list.map((track) => ({
       ...track,
       address: { ...track.address },
+      ...(track.trim ? { trim: track.trim.map((point) => ({ ...point })) } : {}),
       events: track.events.map((event) => {
         const copy = { ...event };
         sources.set(copy, event);
@@ -342,9 +384,11 @@ export function createStore(): PassStore {
         return source && sameFields(next, source) ? source : next;
       });
       const before = befores.get(key);
+      if (track.trim && !track.trim.length) delete track.trim;
       const untouched = before !== undefined
+        && JSON.stringify(track.trim) === JSON.stringify(before.trim)
         && events.length === before.events.length && events.every((event, index) => event === before.events[index])
-        && sameFields({ ...track, ...track.address, address: 0, events: 0 }, { ...before, ...before.address, address: 0, events: 0 });
+        && sameFields({ ...track, ...track.address, address: 0, events: 0, trim: 0 }, { ...before, ...before.address, address: 0, events: 0, trim: 0 });
       tracks.push(untouched ? before : { ...track, events });
       if (!untouched) journal.touch(key, 0);
     }
@@ -382,7 +426,8 @@ export function createStore(): PassStore {
   const fromFile = (tracks: readonly Track[]): Track[] => tracks.map((track) => ({
     ...track,
     address: { ...track.address },
-    events: track.events.slice().sort((first, second) => first.time - second.time)
+    events: track.events.slice().sort((first, second) => first.time - second.time),
+    ...(track.trim?.length ? { trim: track.trim.map((point) => ({ ...point })).sort((first, second) => first.time - second.time) } : {})
   }));
 
   journal.restore((saved, tracks) => {
@@ -418,6 +463,14 @@ export function createStore(): PassStore {
       notify();
     },
     record,
+    recordTrim,
+    playedAt(key, time) {
+      const track = byKey.get(key);
+      const value = this.valueAt(key, time);
+      if (!track || value === undefined) return value;
+      const points = pass?.originals.has(key) ? pass.originals.get(key)?.trim : track.trim;
+      return offsetValue(track, value, trimAt(points, time));
+    },
     valueAt(key, time) {
       let events = byKey.get(key)?.events;
       // Playback follows the read list while a pass builds the write list.
@@ -432,7 +485,7 @@ export function createStore(): PassStore {
     get passOpen() { return pass !== null; },
     endStretch(key) { pass?.stretches.delete(key); },
     addMarker(marker) {
-      meta.markers = [...meta.markers, { ...marker }].sort((first, second) => first.time - second.time);
+      meta.markers = [...meta.markers, { ...marker, ...(pass && meta.passStarts[pass.number] !== undefined ? { started: meta.passStarts[pass.number] } : {}) }].sort((first, second) => first.time - second.time);
       notify();
     },
     flush: () => journal.flush(),
@@ -446,6 +499,7 @@ export function createStore(): PassStore {
         take.markers = [];
         take.sets = {};
         take.passes = 0;
+        take.passStarts = {};
         take.started = null;
       });
     },

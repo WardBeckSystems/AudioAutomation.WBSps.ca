@@ -219,16 +219,18 @@ const trimPass = (tick, offsetType) => {
   player.halt();
   player.recording = false;
   const written = points(store);
+  const layer = store.track(fader).trim.map((point) => [point.time, point.offset]);
   applied.length = 0;
   clock.locate(0);
   clock.locate(6.5);
-  return { written, played: applied.at(-1)?.[1] ?? -3 };
+  return { written, layer, played: applied.at(-1)?.[1] ?? -3 };
 };
 const fine = trimPass(0.04, 'absolute');
-assert.deepEqual(fine.written, [[0, -10], [2, -6], [3, -3], [6, -17]]);
+assert.deepEqual(fine.written, [[0, -10], [2, -6], [6, -20]], 'trim leaves the moves as they were');
+assert.deepEqual(fine.layer, [[3, 3], [7, 0]], 'the offset stands on the trim layer until the stop');
 assert.deepEqual(trimPass(0.7, 'absolute'), fine);
-assert.equal(fine.played, -17, 'the written offset is not applied a second time');
-assert.deepEqual(trimPass(0.1, 'relative').written, fine.written);
+assert.equal(fine.played, -17, 'the offset is applied once');
+assert.deepEqual(trimPass(0.1, 'relative').layer, [[3, 3]], 'relative: the offset holds to the end of the take');
 
 // Relative: the offset is carried to the events after the stop.
 {
@@ -244,7 +246,9 @@ assert.deepEqual(trimPass(0.1, 'relative').written, fine.written);
   clock.to(4.5);
   assert.ok(player.writing(fader), 'relative trim stays after the touch');
   player.halt();
-  assert.deepEqual(points(store), [[0, -10], [2, -6], [3, -3], [6, -17]]);
+  assert.deepEqual(points(store), [[0, -10], [2, -6], [6, -20]]);
+  assert.equal(store.playedAt(fader, 6), -17);
+  assert.equal(store.playedAt(fader, 100), -17);
 }
 
 // TRIM READ plays the recording plus the offset and writes nothing.

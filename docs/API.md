@@ -12,7 +12,7 @@ type Device = 'console' | 'routing' | 'intercom' | 'turret' | 'keys' | 'processi
 type Value = number | boolean | string | null;
 type ControlKind = 'level' | 'switch' | 'choice' | 'note';
 type Mode = 'off' | 'read' | 'write' | 'latch' | 'touch' | 'trim-read' | 'trim-write' | 'trim-latch' | 'trim-touch';
-type ModeGroup = 'fader' | 'cut' | 'soft-switch';
+type ModeGroup = 'fader' | 'cut' | 'small-fader' | 'small-cut' | 'soft-switch';
 interface Address { device: Device; id: string; control: string }
 ```
 
@@ -20,9 +20,9 @@ interface Address { device: Device; id: string; control: string }
 |---|---|
 | `Change` | `address`, `kind`, `value`, `from`; optional `was`, `label`, `unit`, `minimum`, `maximum`, `momentary`, `over` (how long it lasts), `delay` (seconds the report is late) |
 | `AutomationEvent` | `number`, `pass` (0: the start preset), `time`, `value`, `was`, `from`; optional `over`, `gesture` |
-| `Track` | `key`, `address`, `kind`, `label`, `events` (in time order, the first is the preset); optional `unit`, `minimum`, `maximum`, `momentary` |
-| `Marker` | `time`, `label` |
-| `TakeFile` | `format: 'wbs-automation'`, `version: 1`, `project`, `title`, `comment`, `started` (seconds since 1970, or null), `frameRate`, `passes`, `tracks`, `markers`, `sets` |
+| `Track` | `key`, `address`, `kind`, `label`, `events` (in time order, the first is the preset); optional `unit`, `minimum`, `maximum`, `momentary`, `trim` (points `time`, `offset`, `pass`: the offset holds from its time) |
+| `Marker` | `time`, `label`; optional `started` (time of day of second 0 when it was put down) |
+| `TakeFile` | `format: 'wbs-automation'`, `version: 1`, `project`, `title`, `comment`, `started` (seconds since 1970, or null), `frameRate`, `passes`, `tracks`, `markers`, `sets`; optional `passStarts` (by pass: the time of day of second 0 during it) |
 | `Source` | `name`, `device`, `devices?`, `online`, `start(emit)`, `stop()`, `present(): Change[]`, `apply(address, value): Promise<boolean>` |
 | `Panel` | `id`, `title`, `mount(host, context): () => void` |
 | `Context` | `store`, `clock`, `player`, `sources`, `selection {keys, from, to}`, `select()`, `onSelect(listener)`, `tap` |
@@ -58,7 +58,8 @@ Cues run when time runs forward over them. A step of more than 2 seconds, or bac
 | `tracks()`, `track(key)`, `take()` | read |
 | `load(file)` | replace the take |
 | `record(change, time, gesture?)` | write one change; null when nothing changed |
-| `valueAt(key, time)` | the held value |
+| `valueAt(key, time)` | the held value of the moves |
+| `playedAt(key, time)`, `recordTrim(key, offset, time)` | the move plus the trim layer · write the layer in the open pass |
 | `beginPass()`, `commitPass()`, `abortPass()`, `endStretch(key)`, `passOpen` | record passes |
 | `addMarker(marker)` | a cue marker |
 | `edit(label, (tracks, take) => …)` | a hand edit, one step of undo |
@@ -76,6 +77,8 @@ In a browser it keeps a journal in the database `wbs-automation`.
 | `incoming(change)` | what a source reports |
 | `mode(key)`, `setMode(keys \| 'all', group \| 'every', mode)` | modes |
 | `touch(key, down)`, `writing(key)` | a hand on a control |
+| `hand(down)` | a pointer is down: changes meanwhile are one gesture, released when it comes up |
+| `recallSafe` | `(address) => boolean`: playback does not move such a control |
 | `safes` | a `Set` of keys playback never moves |
 | `talkArmed`, `returnSeconds`, `offsetType` | see the manual |
 | `subscribe(listener)` | |
@@ -105,6 +108,10 @@ an `Error` whose message is in capitals. `to` may be `Infinity`.
 | `moveMarkers` | `(take, at, length)` |
 | `thin` | `(keys, from, to, spacing = 0.1)` |
 
+`web/tap-journal.ts`: `readJournal(tap)`, `takeOfJournal(answer, frameRate)`: the journal of the Audio Tap as a take.
+`web/take.ts`: `startOfPass`, `timeFromStart`, `trimAt`, `offsetValue`, `foldTrim`, `foldedTake`. `web/recall-safes.ts`:
+`placeOf`, `recallSafeHolds`. `web/notes-follow.ts`: `followRecording(player)`.
+
 ## Files (`web/export/`)
 
 `exportFile(kind, take, version?)` gives `{ name, type, data }`; `kind` is `edl`, `csv`, `otio`, `midi` or `text`.
@@ -117,10 +124,11 @@ One JSON (JavaScript Object Notation) object on each line.
 
 | `type` | Fields |
 |---|---|
-| `header` (first) | `format`, `version`, `project`, `title`, `comment`, `started`, `frameRate`, `passes`, `sets`, `tracks[]`: `device`, `id`, `control`, `kind`, `label`, `unit`, `minimum`, `maximum`, `momentary` |
+| `header` (first) | `format`, `version`, `project`, `title`, `comment`, `started`, `passStarts`, `frameRate`, `passes`, `sets`, `tracks[]`: `device`, `id`, `control`, `kind`, `label`, `unit`, `minimum`, `maximum`, `momentary` |
 | `keyframe` | `time: 0`, `state[]`: `device`, `id`, `control`, `value` |
 | `event` | `n`, `pass`, `time`, `tc`, `tai` (International Atomic Time, when the start is known), `device`, `id`, `control`, `value`, `was`, `unit`, `over`, `gesture`, `from` |
-| `marker` | `time`, `label` |
+| `marker` | `time`, `label`, `started` |
+| `trim` | `device`, `id`, `control`, `time`, `offset`, `pass` |
 
 ### CSV (comma-separated values)
 
@@ -195,7 +203,9 @@ The POST headers of the statebase source carry `X-WBS-Client: automation` once t
 | IndexedDB `wbs-automation-takes` | saved versions |
 | `au-registers:<project>/<title>` | the eight time registers |
 | `au.notes.flow` | the flow the note finder hears |
-| `xtm.automation.channels.v1` | the strip keys: `touch`, `latch`, `off`, `safe` for each channel |
+| `xtm.automation.channels.v1` | the strip keys, by channel (`CH001`) or channel and kind (`CH001:cut`): a mode or `safe` |
+| `xtm.automation.writing.v1` | `at`, `channels`: what the editor is writing |
+| `xtm.automation.hand.v1` | `down <time>` or `up <time>`: a pointer on a fader or knob of a console window |
 | `xtm.look.worn` | the look the console wears |
 
 Windows talk on the `BroadcastChannel` `xtm.automation.windows` (`web/link.ts`): `hello`, `lead`, `clock`, `take`.

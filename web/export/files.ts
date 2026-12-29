@@ -11,6 +11,7 @@
  */
 import { trackKey } from '../model.ts';
 import type { AutomationEvent, ControlKind, Device, TakeFile, Track, Value } from '../model';
+import { foldedTake, startOfPass, timeFromStart } from '../take.ts';
 import { faderPosition, midiEventOf, NOTE_PORT, OTHER_PORT } from './midi-map.ts';
 
 export type ExportKind = 'edl' | 'csv' | 'otio' | 'midi' | 'text';
@@ -63,7 +64,7 @@ function rows(take: TakeFile): Row[] {
 export function toDecisionList(take: TakeFile): string {
   const lines: object[] = [{
     type: 'header', format: take.format, version: take.version, project: take.project, title: take.title,
-    comment: take.comment, started: take.started, frameRate: take.frameRate, passes: take.passes, sets: take.sets,
+    comment: take.comment, started: take.started, passStarts: take.passStarts, frameRate: take.frameRate, passes: take.passes, sets: take.sets,
     tracks: take.tracks.map(({ address, kind, label, unit, minimum, maximum, momentary }) =>
       ({ device: address.device, id: address.id, control: address.control, kind, label, unit, minimum, maximum, momentary }))
   }, {
@@ -72,15 +73,20 @@ export function toDecisionList(take: TakeFile): string {
       ({ device: track.address.device, id: track.address.id, control: track.address.control, value: track.events[0].value }))
   }];
   for (const { track, event } of rows(take)) {
+    const start = startOfPass(take, event.pass);
     lines.push({
       type: 'event', 'n': event.number, pass: event.pass, time: event.time,
-      tc: timeCode(event.time, take.frameRate, take.started),
-      tai: take.started === null ? undefined : (take.started + event.time + ATOMIC_OFFSET).toFixed(6),
+      tc: timeCode(event.time, take.frameRate, start),
+      tai: start === null ? undefined : (start + event.time + ATOMIC_OFFSET).toFixed(6),
       device: track.address.device, id: track.address.id, control: track.address.control,
       value: event.value, was: event.was, unit: track.unit, over: event.over, gesture: event.gesture, from: event.from
     });
   }
-  for (const marker of take.markers) lines.push({ type: 'marker', time: marker.time, label: marker.label });
+  for (const marker of take.markers) lines.push({ type: 'marker', time: marker.time, label: marker.label, started: marker.started });
+  for (const track of take.tracks) {
+    const { device, id, control } = track.address;
+    for (const point of track.trim ?? []) lines.push({ type: 'trim', device, id, control, time: point.time, offset: point.offset, pass: point.pass });
+  }
   return lines.map((line) => JSON.stringify(line)).join('\n') + '\n';
 }
 
@@ -133,6 +139,10 @@ export function fromDecisionList(source: string): TakeFile {
         comment: text(found.comment, 'comment'), started: found.started === null ? null : amount(found.started, 'started'),
         frameRate, passes: count(found.passes, 'passes'), tracks: [], markers: [], sets: Object.fromEntries(sets)
       };
+      if (found.passStarts !== undefined) {
+        take.passStarts = Object.fromEntries(Object.entries(fields(found.passStarts, 'passStarts'))
+          .map(([pass, start]) => [count(Number(pass), 'a pass of passStarts'), amount(start, 'passStarts')]));
+      }
       for (const entry of list(found.tracks, 'tracks')) {
         const each = fields(entry, 'a track');
         const key = keyOf(each);
@@ -159,14 +169,20 @@ export function fromDecisionList(source: string): TakeFile {
       if (found.gesture !== undefined) event.gesture = count(found.gesture, 'gesture');
       track.events.push(event);
     } else if (found.type === 'marker') {
-      take.markers.push({ time: amount(found.time, 'time'), label: text(found.label, 'label') });
+      take.markers.push({ time: amount(found.time, 'time'), label: text(found.label, 'label'), ...(found.started === undefined ? {} : { started: amount(found.started, 'started') }) });
+    } else if (found.type === 'trim') {
+      const track = tracks.get(keyOf(found)) ?? fail('a trim point of a track the header does not name');
+      (track.trim ??= []).push({ time: amount(found.time, 'time'), offset: amount(found.offset, 'offset'), pass: count(found.pass, 'pass') });
     } else if (found.type !== 'keyframe') {
       fail('unknown line type');
     }
   }
   if (!take) throw new Error('the file is empty');
   take.tracks = [...tracks.values()].filter((track) => track.events.length);
-  for (const track of take.tracks) track.events.sort((first, second) => first.time - second.time || first.number - second.number);
+  for (const track of take.tracks) {
+    track.events.sort((first, second) => first.time - second.time || first.number - second.number);
+    track.trim?.sort((first, second) => first.time - second.time);
+  }
   take.markers.sort((first, second) => first.time - second.time);
   return take;
 }
@@ -179,10 +195,11 @@ function cell(value: Value | undefined): string {
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
-export function toCsv(take: TakeFile): string {
+export function toCsv(given: TakeFile): string {
+  const take = foldedTake(given);
   const head = ['number', 'pass', 'seconds', 'timecode', 'device', 'id', 'control', 'label', 'was', 'value', 'unit', 'over', 'gesture', 'from'];
   const body = rows(take).map(({ track, event }) => [
-    event.number, event.pass, event.time, timeCode(event.time, take.frameRate, take.started), track.address.device,
+    event.number, event.pass, event.time, timeCode(event.time, take.frameRate, startOfPass(take, event.pass)), track.address.device,
     track.address.id, track.address.control, track.label, event.was, event.value, track.unit, event.over, event.gesture, event.from
   ].map(cell).join(','));
   return [head.join(','), ...body].join('\r\n') + '\r\n';
@@ -262,12 +279,19 @@ function smpteOffset(started: number, frameRate: number): number[] {
  * Format 1: a first track of tempo and markers; then a track for each control. The console's faders are pitch wheels
  * (14 bits) and its keys and knobs fixed control changes (midi-map.ts). Found notes and every other control are on
  * ports of their own. The EDL stays the master.
+ *
+ * Ticks count from the take's start of day, and each event stands where its own pass put it in the day, so that the
+ * file lines up with the audio files whatever was stopped or located between the passes.
  */
-export function toMidi(take: TakeFile): Uint8Array<ArrayBuffer> {
+export function toMidi(given: TakeFile): Uint8Array<ArrayBuffer> {
+  const take = foldedTake(given);
+  const placed = (event: AutomationEvent): number => timeFromStart(take, event.pass, event.time);
+  const markerAt = (marker: TakeFile['markers'][number]): number =>
+    marker.started === undefined || take.started === null ? marker.time : Math.max(0, marker.time + marker.started - take.started);
   const isTempo = (track: Track): boolean => track.address.device === 'notes' && /^(tempo|bpm)$/i.test(track.address.control);
   const tempos = take.tracks.filter(isTempo).flatMap((track) => track.events)
     .filter((event) => typeof event.value === 'number' && event.value >= 4 && event.value <= 999)
-    .map((event) => ({ time: Math.max(0, event.time), beats: event.value as number }))
+    .map((event) => ({ time: Math.max(0, placed(event)), beats: event.value as number }))
     .sort((first, second) => first.time - second.time);
   // The tempo map: each part starts at a time and a tick and runs at its own beats per minute (120 until told).
   const parts = [{ time: 0, tick: 0, beats: 120 }];
@@ -282,7 +306,7 @@ export function toMidi(take: TakeFile): Uint8Array<ArrayBuffer> {
   const first: Message[] = [{ tick: 0, order: 0, bytes: words(0x03, fileBase(take)) }];
   if (take.started !== null) first.push({ tick: 0, order: 0, bytes: meta(0x54, smpteOffset(take.started, take.frameRate)) });
   for (const part of parts) first.push({ tick: part.tick, order: 1, bytes: meta(0x51, bigEndian(Math.round(60e6 / part.beats), 3)) });
-  for (const marker of take.markers) first.push({ tick: tickAt(marker.time), order: 2, bytes: words(0x06, marker.label) });
+  for (const marker of take.markers) first.push({ tick: tickAt(markerAt(marker)), order: 2, bytes: words(0x06, marker.label) });
   const chunks = [chunk(first)];
 
   let used = 0;
@@ -297,8 +321,9 @@ export function toMidi(take: TakeFile): Uint8Array<ArrayBuffer> {
         const note = event.value;
         if (typeof note !== 'number' || !Number.isInteger(note) || note < 0 || note > 127) return;
         const next = track.events[place + 1]?.time;
-        const end = event.over !== undefined ? event.time + event.over : next ?? event.time + 0.1;
-        const start = tickAt(event.time);
+        const lasts = event.over ?? (next === undefined ? 0.1 : next - event.time);
+        const end = placed(event) + lasts;
+        const start = tickAt(placed(event));
         messages.push({ tick: start, order: 2, bytes: [0x90, note, 90] }, { tick: Math.max(start + 1, tickAt(end)), order: 1, bytes: [0x80, note, 0] });
       });
     } else {
@@ -332,7 +357,7 @@ export function toMidi(take: TakeFile): Uint8Array<ArrayBuffer> {
         const steps = event.over && from !== null ? Math.min(127, Math.max(1, Math.abs(target - from))) : 1;
         for (let step = 1; step <= steps; step += 1) {
           const value = steps === 1 ? target : Math.round(from! + (target - from!) * step / steps);
-          const time = steps === 1 ? event.time + (event.over ?? 0) : event.time + event.over! * step / steps;
+          const time = placed(event) + (steps === 1 ? event.over ?? 0 : event.over! * step / steps);
           messages.push({ tick: tickAt(time), order: 1, bytes: bytesOf(value) });
         }
       }
@@ -347,7 +372,8 @@ export function toMidi(take: TakeFile): Uint8Array<ArrayBuffer> {
 }
 
 /** The EDL for a person to read: number, time code, id, control, was > value, label. */
-export function toText(take: TakeFile): string {
+export function toText(given: TakeFile): string {
+  const take = foldedTake(given);
   const plain = (text: string): string => text.replace(/[\u0000-\u001f\u007f]+/g, ' ');
   const show = (value: Value): string =>
     typeof value === 'boolean' ? (value ? 'ON' : 'OFF') : typeof value === 'number' ? String(Math.round(value * 100) / 100) : plain(value ?? '-');
@@ -355,13 +381,13 @@ export function toText(take: TakeFile): string {
   const body: { time: number; line: string }[] = rows(take).map(({ track, event }) => ({
     time: event.time,
     line: [
-      String(event.number).padStart(6, '0'), timeCode(event.time, take.frameRate, take.started), plain(track.address.id).padEnd(8),
+      String(event.number).padStart(6, '0'), timeCode(event.time, take.frameRate, startOfPass(take, event.pass)), plain(track.address.id).padEnd(8),
       plain(track.address.control).toUpperCase().padEnd(10), `${show(event.was)} > ${show(event.value)} ${plain(track.unit ?? '')}`.trim(),
       track.label ? `"${plain(track.label)}"` : ''
     ].join('  ').trimEnd()
   }));
   for (const marker of take.markers) {
-    body.push({ time: marker.time, line: `MARKER  ${timeCode(marker.time, take.frameRate, take.started)}  ${plain(marker.label)}` });
+    body.push({ time: marker.time, line: `MARKER  ${timeCode(marker.time, take.frameRate, marker.started ?? take.started)}  ${plain(marker.label)}` });
   }
   body.sort((first, second) => first.time - second.time);
   return [...lines, ...body.map((entry) => entry.line)].join('\n') + '\n';

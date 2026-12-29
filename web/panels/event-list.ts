@@ -5,6 +5,7 @@
  */
 import type { AutomationEvent, Context, ControlKind, Device, Panel, TakeFile, Track, Value } from '../model';
 import { familyOf } from '../order.ts';
+import { startOfPass } from '../take.ts';
 
 /** One line of the list. */
 export interface Line { id: string; track: Track; event: AutomationEvent }
@@ -142,14 +143,21 @@ export function deleteLines(tracks: Track[], chosen: ReadonlySet<string>): void 
 }
 
 const BASE_ROW_HEIGHT = 18;
-const COLUMNS = ['number', 'time', 'name', 'control', 'value', 'label', 'from', 'pass'] as const;
+const COLUMNS = ['number', 'time', 'day', 'name', 'control', 'value', 'label', 'from', 'pass'] as const;
 const DEVICES: readonly Device[] = ['console', 'routing', 'intercom', 'turret', 'keys', 'processing', 'notes', 'system'];
 
-function cellsOf(line: Line, timeCode: string): string[] {
+/** Hours:minutes:seconds of the day (UTC (Coordinated Universal Time)) when the event's pass was there; '' when the
+ *  take has no time of day. It is what the audio files of SPROCKETS are stamped with. */
+export function timeOfDay(take: Pick<TakeFile, 'started' | 'passStarts'>, event: Pick<AutomationEvent, 'pass' | 'time'>): string {
+  const start = startOfPass(take, event.pass);
+  return start === null ? '' : new Date((start + event.time) * 1000).toISOString().slice(11, 19);
+}
+
+function cellsOf(line: Line, timeCode: string, day: string): string[] {
   const { track, event } = line;
   const unit = track.unit ? ` ${track.unit}` : '';
   return [
-    String(event.number).padStart(6, '0'), timeCode, track.address.id, track.address.control,
+    String(event.number).padStart(6, '0'), timeCode, day, track.address.id, track.address.control,
     `${formatValue(event.was, track.kind)} > ${formatValue(event.value, track.kind)}${unit}`,
     track.label, event.from, isPreset(track, event) ? 'PRESET' : String(event.pass)
   ];
@@ -250,6 +258,7 @@ function mount(host: HTMLElement, context: Context): () => void {
     const shown = Math.min(lines.length - first, Math.ceil((list.clientHeight || 400) / ROW_HEIGHT) + 8);
     const current = countUntil(lines, clock.time) - 1;
     const { keys, from, to } = context.selection;
+    const take = store.take();
     while (pool.length < shown) {
       const row = make('div', 'au-edl-line', sizer);
       row.style.cssText = `position:absolute;left:0;right:0;height:${ROW_HEIGHT}px;white-space:nowrap;overflow:hidden;cursor:pointer`;
@@ -269,7 +278,7 @@ function mount(host: HTMLElement, context: Context): () => void {
       row.dataset.family = familyOf(line.track);
       row.classList.toggle('au-edl-current', place === current);
       row.classList.toggle('au-edl-ranged', !selected && keys.has(line.track.key) && line.event.time >= from && line.event.time <= to);
-      cellsOf(line, clock.timeCode(line.event.time)).forEach((text, column) => {
+      cellsOf(line, clock.timeCode(line.event.time), timeOfDay(take, line.event)).forEach((text, column) => {
         const cell = row.children[column] as HTMLElement;
         if (cell.textContent !== text) cell.textContent = text;
       });

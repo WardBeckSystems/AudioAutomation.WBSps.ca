@@ -4,73 +4,99 @@
  * storage carries them: a press on a strip sets the editor, and a change in the editor lights the strip. The channels
  * that are being written are told there too, so that their strips are marked.
  */
-import type { Mode, Player, Store } from './model';
-import { modeGroupOf } from './model.ts';
+import type { Mode, Player, Store, Track } from './model';
+import { GROUPS_OF_MODE, modeGroupOf } from './model.ts';
 
-/** The same keys as Faders.WBSps.ca/web/automation-keys.ts. */
+/** The same keys as Faders.WBSps.ca/web/automation-keys.ts. A choice is stored under the channel's id (every kind of
+ *  control) or under id and kind (`CH001:small-fader`), which then stands for that kind alone. */
 const STORAGE = 'xtm.automation.channels.v1';
 const WRITING = 'xtm.automation.writing.v1';
-const CHOICES: readonly string[] = ['off', 'read', 'touch', 'latch', 'write', 'safe'];
+const CHOICES: readonly string[] = ['off', 'read', 'touch', 'latch', 'write', 'safe', 'trim-read', 'trim-write', 'trim-latch', 'trim-touch'];
+/** Modes that write all the time: never armed again from storage, and reported when they are chosen in the editor. */
+const ARMING: Readonly<Record<string, string>> = { 'write': 'touch', 'trim-write': 'trim-touch' };
 
 export function linkStrips(store: Store, player: Player, storage: Pick<Storage, 'getItem' | 'setItem'>): () => void {
   const read = (): Record<string, string> => {
     try { return JSON.parse(storage.getItem(STORAGE) ?? '{}') as Record<string, string>; } catch { return {}; }
   };
-  /** What was last put on each track from a strip, and what the editor last said of each channel. */
+  /** What was last put on each track from a strip, and what the editor last said of each stored choice. */
   const applied = new Map<string, string>();
   const shown = new Map<string, string>();
-  /** Channels whose stored READ or WRITE is the editor's report of its fader, not a press: it sets no other control. */
+  /** Choices whose stored value is the editor's report of one control, not a press: it sets no other control. */
   const reported = new Map<string, string>();
   let toldWriting = false;
 
   // A WRITE left in the storage by an earlier editor is not armed again.
   const stored = read();
-  if (Object.values(stored).includes('write')) {
-    storage.setItem(STORAGE, JSON.stringify(Object.fromEntries(Object.entries(stored).map(([id, mode]) => [id, mode === 'write' ? 'touch' : mode]))));
+  if (Object.values(stored).some((mode) => mode in ARMING)) {
+    storage.setItem(STORAGE, JSON.stringify(Object.fromEntries(Object.entries(stored).map(([id, mode]) => [id, ARMING[mode] ?? mode]))));
   }
 
   return () => {
     const wanted = read();
     const told = { ...wanted };
     const tracks = store.tracks().filter((track) => track.address.device === 'console');
-    /* WRITE fell back at the end of a run: the strips say so, and the other controls of the channel are left as the
-       player put them. A strip stays in WRITE while any control that its key put there is still in WRITE, so a change
-       of one of them in the editor, the fader too, leaves the mark lit and the controls that come later still get it. */
-    const armed = tracks.filter((track) => applied.get(track.key) === 'write' && wanted[track.address.id] === 'write');
-    const stillArmed = new Set(armed.filter((track) => player.mode(track.key) === 'write').map((track) => track.address.id));
-    const fallen = new Set(armed.map((track) => track.address.id).filter((id) => !stillArmed.has(id)));
+    const kindSlot = (track: Track): string => `${track.address.id}:${modeGroupOf(track)}`;
+    /** The stored choice that stands for a track: its kind's own, else the channel's. */
+    const slotOf = (track: Track): string => (Object.hasOwn(wanted, kindSlot(track)) ? kindSlot(track) : track.address.id);
+    /** The control whose mode the strip shows for a choice: the fader for a channel, the first control for a kind. */
+    const speaks = (track: Track): boolean => slotOf(track) === track.address.id
+      ? track.address.control === 'fader'
+      : tracks.find((other) => slotOf(other) === slotOf(track)) === track;
+    /* WRITE fell back at the end of a run: the strips say so, and the other controls are left as the player put them. A
+       choice stays in WRITE while any control that its key put there is still in WRITE, so a change of one of them in
+       the editor, the fader too, leaves the mark lit and the controls that come later still get it. */
+    const armed = tracks.filter((track) => (wanted[slotOf(track)] ?? '') in ARMING && applied.get(track.key) === wanted[slotOf(track)]);
+    const stillArmed = new Set(armed.filter((track) => player.mode(track.key) === wanted[slotOf(track)]).map(slotOf));
+    const fallen = new Set(armed.map(slotOf).filter((slot) => !stillArmed.has(slot)));
     // A stored value that is no longer the one the editor reported was pressed on the strip.
-    for (const [id, mode] of reported) if (wanted[id] !== mode) reported.delete(id);
-    for (const id of fallen) {
-      const fader = tracks.find((track) => track.address.id === id && track.address.control === 'fader');
-      const now = fader ? player.mode(fader.key) : 'touch';
-      told[id] = now;
-      shown.set(id, now);
-      for (const track of tracks) if (track.address.id === id) applied.set(track.key, now);
+    for (const [slot, mode] of reported) if (wanted[slot] !== mode) reported.delete(slot);
+    for (const slot of fallen) {
+      const speaker = tracks.find((track) => slotOf(track) === slot && speaks(track));
+      const now = speaker ? player.mode(speaker.key) : ARMING[wanted[slot]!]!;
+      told[slot] = now;
+      shown.set(slot, now);
+      for (const track of tracks) {
+        if (slotOf(track) !== slot) continue;
+        applied.set(track.key, now);
+        shown.set(track.key, player.safes.has(track.key) ? 'safe' : player.mode(track.key));
+      }
     }
     for (const track of tracks) {
-      const { id, control } = track.address;
-      if (fallen.has(id)) continue;
-      const want = wanted[id];
-      if (want && CHOICES.includes(want) && !reported.has(id) && applied.get(track.key) !== want) {
+      const slot = slotOf(track);
+      if (fallen.has(slot)) continue;
+      const want = wanted[slot];
+      if (want && CHOICES.includes(want) && !reported.has(slot) && applied.get(track.key) !== want) {
         applied.set(track.key, want);
         if (want === 'safe') player.safes.add(track.key);
         else {
           player.safes.delete(track.key);
-          // A soft switch has no TOUCH: LATCH stands for it, as it does at the start.
-          const mode = want === 'touch' && modeGroupOf(track) === 'soft-switch' ? 'latch' : want as Mode;
+          // A kind with no TOUCH takes LATCH for it, as it does at the start.
+          const group = modeGroupOf(track);
+          const mode = want === 'touch' && !GROUPS_OF_MODE.touch.includes(group) ? 'latch'
+            : want === 'trim-touch' && !GROUPS_OF_MODE['trim-touch'].includes(group) ? 'trim-latch' : want as Mode;
           player.setMode([track.key], 'every', mode);
         }
-        if (control === 'fader') shown.set(id, want);
-      } else if (control === 'fader') {
+        if (speaks(track)) shown.set(slot, want);
+        shown.set(track.key, player.safes.has(track.key) ? 'safe' : player.mode(track.key));
+      } else {
         /* A change made in the editor. */
         const now = player.safes.has(track.key) ? 'safe' : player.mode(track.key);
-        if (shown.has(id) && shown.get(id) !== now && (now === 'safe' || !stillArmed.has(id))) {
-          told[id] = now;
+        if (speaks(track)) {
+          if (shown.has(slot) && shown.get(slot) !== now && (now === 'safe' || !stillArmed.has(slot))) {
+            told[slot] = now;
+            applied.set(track.key, now);
+            if (now === 'read' || now in ARMING) reported.set(slot, now);
+          }
+          shown.set(slot, now);
+        } else if (slot === track.address.id && shown.has(track.key) && shown.get(track.key) !== now && now !== 'safe'
+          && tracks.find((other) => kindSlot(other) === kindSlot(track)) === track && modeGroupOf(track) !== 'fader') {
+          // Another kind than the fader was changed in the editor: the strip gets a choice of that kind's own.
+          told[kindSlot(track)] = now;
           applied.set(track.key, now);
-          if (now === 'read' || now === 'write') reported.set(id, now);
+          if (now === 'read' || now in ARMING) reported.set(kindSlot(track), now);
         }
-        shown.set(id, now);
+        shown.set(track.key, now);
       }
     }
     const next = JSON.stringify(told);

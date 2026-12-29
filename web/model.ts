@@ -46,6 +46,9 @@ export interface AutomationEvent {
   from: string;
 }
 
+/** One point of a trim layer: from `time` on, `offset` decibels are added to the recorded moves. */
+export interface TrimPoint { time: number; offset: number; pass: number }
+
 export interface Track {
   key: string;
   address: Address;
@@ -57,9 +60,12 @@ export interface Track {
   momentary?: boolean;
   /** In time order. The first is the start preset: the value before the first move. */
   events: AutomationEvent[];
+  /** The trim layer, in time order, kept beside the moves until it is folded in. */
+  trim?: TrimPoint[];
 }
 
-export interface Marker { time: number; label: string }
+/** `started`: the time of day of second 0 while the marker was put down (see take.ts). */
+export interface Marker { time: number; label: string; started?: number }
 
 /** A whole take, as saved. */
 export interface TakeFile {
@@ -72,6 +78,8 @@ export interface TakeFile {
   started: number | null;
   frameRate: number;
   passes: number;
+  /** For each pass, the time of day of second 0 while it ran (see take.ts). */
+  passStarts?: Record<number, number>;
   tracks: Track[];
   markers: Marker[];
   /** Named sets of track id; a set may name another set. */
@@ -88,10 +96,14 @@ export interface Store {
    *  Gives null when the value did not change. */
   record(change: Change, time: number, gesture?: number): AutomationEvent | null;
   valueAt(key: string, time: number): Value | undefined;
+  /** What plays at a time: the recorded value with the trim layer on it. */
+  playedAt(key: string, time: number): Value | undefined;
+  /** Writes a point of the trim layer in the open pass, over what the layer held since the last one written. */
+  recordTrim(key: string, offset: number, time: number): void;
   /** A pass builds a new list beside the old; commit keeps it, abort throws it away. */
   beginPass(): number;
-  /** Notes the time of day of second 0 and the frame rate, once: in the first pass of an empty take. Without it the
-   *  time codes of the take count from zero and match no audio file. */
+  /** Notes the time of day of second 0 for the open pass; the first pass of an empty take also gives the take its
+   *  start and frame rate. Without it the time codes of the take count from zero and match no audio file. */
   setStart(started: number, frameRate: number): void;
   commitPass(): void;
   abortPass(): void;
@@ -132,13 +144,24 @@ export interface Clock {
 }
 
 export type Mode = 'off' | 'read' | 'write' | 'latch' | 'touch' | 'trim-read' | 'trim-write' | 'trim-latch' | 'trim-touch';
-/** The kinds a mode is set for, each on its own. */
-export type ModeGroup = 'fader' | 'cut' | 'soft-switch';
+/** The kinds a mode is set for, each on its own: the large fader and its cut, the small fader and its cut, the rest. */
+export type ModeGroup = 'fader' | 'cut' | 'small-fader' | 'small-cut' | 'soft-switch';
+export const MODE_GROUPS: readonly ModeGroup[] = ['fader', 'cut', 'small-fader', 'small-cut', 'soft-switch'];
 export const modeGroupOf = (track: Pick<Track, 'kind' | 'address'>): ModeGroup => {
-  // a fader or a level (a send or monitor level too); other knobs (pan, gain of an equaliser band) go with the soft switches
-  if (track.kind === 'level' && /(^|\.)(fader|level|level_db)$/.test(track.address.control)) return 'fader';
-  if (/(^|\.)(mute|cut)$/.test(track.address.control)) return 'cut';
+  const { control } = track.address;
+  // A level named under something else (aux1.level, input01.level) is a send or monitor level: the small fader. Other
+  // knobs (pan, gain of an equaliser band) go with the soft switches.
+  if (track.kind === 'level' && /(^|\.)(fader|level|level_db)$/.test(control)) return control.includes('.') ? 'small-fader' : 'fader';
+  if (/(^|\.)(mute|cut)$/.test(control)) return control.includes('.') ? 'small-cut' : 'cut';
   return 'soft-switch';
+};
+
+/** Which kinds have which mode (the table of XTM (Ward-Beck XTM console) issue 348). */
+export const GROUPS_OF_MODE: Readonly<Record<Mode, readonly ModeGroup[]>> = {
+  'off': MODE_GROUPS, 'write': MODE_GROUPS, 'read': MODE_GROUPS, 'latch': MODE_GROUPS,
+  'touch': ['fader', 'cut', 'small-cut'],
+  'trim-write': ['fader', 'small-fader'], 'trim-read': ['fader', 'small-fader'], 'trim-latch': ['fader', 'small-fader'],
+  'trim-touch': ['fader']
 };
 
 export interface Player {
@@ -146,6 +169,11 @@ export interface Player {
   recording: boolean;
   mode(key: string): Mode;
   setMode(keys: readonly string[] | 'all', group: ModeGroup | 'every', mode: Mode): void;
+  /** A pointer went down on, or came up from, a fader or knob of a console window, the control not named: what
+   *  changes while it is down is one gesture, held until it comes up. */
+  hand(down: boolean): void;
+  /** Whether playback must leave a control alone for another reason than SAFE (the recall safes of the Tap). */
+  recallSafe: (address: Address) => boolean;
   /** A change from a source. The player decides whether it is written, held or only shown. */
   incoming(change: Change): void;
   /** A hand is on a control (pointer down or up in the editor, or a source that knows). */

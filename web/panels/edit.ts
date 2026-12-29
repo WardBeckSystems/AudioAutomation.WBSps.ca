@@ -6,6 +6,7 @@
 import type { Context, Panel, TakeFile, Track } from '../model';
 import type { Report } from '../edit.ts';
 import { fromDecisionList } from '../export/files.ts';
+import { foldTrim } from '../take.ts';
 import { clearRange, copy, cutTime, extract, insertTime, merge, moveMarkers, previewTrim, shift, splice, swap, thin, trim } from '../edit.ts';
 import { escapeMarkup } from '../../../src/core/escape-markup';
 
@@ -30,7 +31,7 @@ const face = `
   <div class="au-row">${keyButton('preview', 'PREVIEW', 'Show what the trim would do, changing nothing')}${keyButton('other', 'A/B', 'Back to the amount before this one, and again to return')}${keyButton('trim', 'TRIM', 'Trim the levels by the amount')}${keyButton('cancel', 'CANCEL', 'Drop the trim')}</div>
   <div class="au-row au-choice" hidden>${keyButton('modify', 'MODIFY', 'Keep the amount for the new selection')}${keyButton('trim-held', 'TRIM', 'Trim the tracks of the preview')}${keyButton('restart', 'RESET', 'Start again at zero with the new selection')}${keyButton('cancel', 'CANCEL', 'Drop the trim')}</div>
   <div class="au-row">${keyButton('clear', 'CLEAR', 'Take away the moves in the range')}${keyButton('extract', 'EXTRACT', 'Keep only the range')}${keyButton('thin', 'THIN', 'Fewer fader points: at most ten a second inside a touch')}</div>
-  <div class="au-row">${keyButton('copy', 'COPY', 'The range of the first selected track onto the others')}${keyButton('swap', 'SWAP', 'Two selected tracks change places in the range')}</div>
+  <div class="au-row">${keyButton('copy', 'COPY', 'The range of the first selected track onto the others')}${keyButton('swap', 'SWAP', 'Two selected tracks change places in the range')}${keyButton('fold-trim', 'FOLD', 'Fold trim: write the trim layer of the selected tracks into their moves')}${keyButton('clear-trim', 'NO TRIM', 'Clear trim: take the trim layer of the selected tracks away')}</div>
   <div class="au-row">${keyButton('splice', 'SPLICE', 'Lay the range again at TARGET')}${keyButton('shift', 'SHIFT', 'Move the range to TARGET')}</div>
   <div class="au-row">${keyButton('cut-time', 'CUT TIME', 'Remove the time from FROM to TO; later moves come earlier')}${keyButton('insert-time', 'ADD TIME', 'Put in empty time at FROM, as long as FROM to TO')}</div>
   <div class="au-row">${keyButton('file', 'TAKE FILE', 'Choose another saved take to merge from')}${keyButton('merge', 'MERGE', 'The range of the selected tracks out of the chosen take')}<input type="file" class="au-file" accept=".jsonl" hidden></div>
@@ -117,7 +118,16 @@ function mount(host: HTMLElement, context: Context): () => void {
   };
 
   /** Tries the operation on copies, then does it as one step of undo. */
-  const run = (label: string, operation: Operation, chosen: string[] = keys()): void => {
+  const run = (label: string, given: Operation, chosen: string[] = keys()): void => {
+    // An edit of ranges works on what plays: the trim layer of the tracks it acts on is folded in first.
+    const operation: Operation = (tracks, take, list) => {
+      let number = 0;
+      for (const track of tracks) for (const event of track.events) number = Math.max(number, event.number);
+      if (label !== 'CLEAR TRIM') {
+        tracks.forEach((track, place) => { if (list.includes(track.key)) tracks[place] = foldTrim(track, () => ++number); });
+      }
+      return given(tracks, take, list);
+    };
     if (store.passOpen) throw new Error('PASS OPEN');
     const trial = structuredClone(store.tracks()) as Track[];
     const trialTake = structuredClone(store.take());
@@ -193,6 +203,18 @@ function mount(host: HTMLElement, context: Context): () => void {
     else if (action === 'trim') {
       if (changedSelection()) throw new Error('SELECTION CHANGED');
       commitTrim(keys());
+    } else if (action === 'fold-trim' || action === 'clear-trim') {
+      // Folding is done by run itself, so the operation has only to count; clearing takes the layer away.
+      const label = action === 'fold-trim' ? 'FOLD TRIM' : 'CLEAR TRIM';
+      const count = keys().filter((key) => store.track(key)?.trim?.length).length;
+      if (!count) say('NO TRIM');
+      else {
+        run(label, (tracks, take, list) => {
+          if (label === 'CLEAR TRIM') for (const track of tracks) if (list.includes(track.key)) delete track.trim;
+          return { tracks: count, events: 0, skipped: [], clipped: 0 };
+        });
+        say(`${label} ${count} TRACK${count === 1 ? '' : 'S'}`);
+      }
     } else if (action === 'clear') run('CLEAR', (tracks, take, list) => clearRange(tracks, list, from, to, pass()));
     else if (action === 'extract') run('EXTRACT', (tracks, take, list) => extract(tracks, list, from, to));
     else if (action === 'thin') run('THIN', (tracks, take, list) => thin(tracks, list, from, to));

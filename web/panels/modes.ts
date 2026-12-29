@@ -1,33 +1,35 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /** The AUTOMATION panel: mode keys per control kind, for the picked tracks or a set of channels, SET ALL, safes, talk
  *  arm, return time and writing lamps. */
-import { modeGroupOf } from '../model.ts';
+import { GROUPS_OF_MODE, MODE_GROUPS, modeGroupOf } from '../model.ts';
 import { channelSets, controlsOfChannels } from '../channel-sets.ts';
 import type { ChannelSet } from '../channel-sets';
 import type { Context, Mode, ModeGroup, Panel } from '../model';
 
-export const modeGroups: readonly ModeGroup[] = ['fader', 'cut', 'soft-switch'];
+export const modeGroups: readonly ModeGroup[] = MODE_GROUPS;
 
 const groupLettering: Record<ModeGroup, [string, string]> = {
-  'fader': ['FADERS', 'Faders and levels: channel, send and monitor'],
-  'cut': ['CUTS', 'Cuts: channel, send and monitor mutes'],
+  'fader': ['FADERS', 'Large faders: channel faders and master levels'],
+  'cut': ['CUTS', 'Cuts of the channel faders: channel mutes'],
+  'small-fader': ['SENDS', 'Small faders: send and monitor levels'],
+  'small-cut': ['SEND CUTS', 'Cuts of the small faders: send and monitor mutes'],
   'soft-switch': ['SOFT SW', 'Soft switches: equalizer in, dynamics in, routes and the other keys']
 };
 
 interface ModeKey { mode: Mode; lettering: string; explanation: string; groups: readonly ModeGroup[] }
-const faders: readonly ModeGroup[] = ['fader'];
+const made = (mode: Mode, lettering: string, explanation: string): ModeKey => ({ mode, lettering, explanation, groups: GROUPS_OF_MODE[mode] });
 
 /** The table of issue 348: which columns have which mode. */
 export const modeKeys: readonly ModeKey[] = [
-  { mode: 'off', lettering: 'OFF', explanation: 'Recorded moves are ignored; nothing is recorded', groups: modeGroups },
-  { mode: 'write', lettering: 'WRITE', explanation: 'Replaces the recording from where playback starts, touched or not', groups: modeGroups },
-  { mode: 'read', lettering: 'READ', explanation: 'The control follows the recording; nothing is recorded', groups: modeGroups },
-  { mode: 'latch', lettering: 'LATCH', explanation: 'Records from the first touch until stop', groups: modeGroups },
-  { mode: 'touch', lettering: 'TOUCH', explanation: 'Records while held, then returns to the recording', groups: ['fader', 'cut'] },
-  { mode: 'trim-write', lettering: 'T.WR', explanation: 'Trim write: writes the fader as an offset all the time', groups: faders },
-  { mode: 'trim-read', lettering: 'T.RD', explanation: 'Trim read: plays the recording plus the trim offset', groups: faders },
-  { mode: 'trim-latch', lettering: 'T.LT', explanation: 'Trim latch: writes the offset from the first touch until stop', groups: faders },
-  { mode: 'trim-touch', lettering: 'T.TC', explanation: 'Trim touch: writes the offset while held', groups: faders }
+  made('off', 'OFF', 'Recorded moves are ignored; nothing is recorded'),
+  made('write', 'WRITE', 'Replaces the recording from where playback starts, touched or not'),
+  made('read', 'READ', 'The control follows the recording; nothing is recorded'),
+  made('latch', 'LATCH', 'Records from the first touch until stop'),
+  made('touch', 'TOUCH', 'Records while held, then returns to the recording'),
+  made('trim-write', 'T.WR', 'Trim write: writes the fader as an offset all the time'),
+  made('trim-read', 'T.RD', 'Trim read: plays the recording plus the trim offset'),
+  made('trim-latch', 'T.LT', 'Trim latch: writes the offset from the first touch until stop'),
+  made('trim-touch', 'T.TC', 'Trim touch: writes the offset while held')
 ];
 
 /** The tracks the keys of a column act on: the selected ones, or all when none is selected. */
