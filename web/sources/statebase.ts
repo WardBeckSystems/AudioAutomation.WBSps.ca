@@ -32,7 +32,7 @@ const SECRET_TEXT = /^eyJ[\w-]+\.|^bearer |[^\s@]+@[^\s@]+\.[a-z]{2,}|:\/\/[^/\s
 const OUR_STORAGE = /^(xtm|wbs|wr)[-_.]/;
 /** Storage keys that the pages write by themselves (checks, counts, times), and this editor's own. */
 const NOT_A_CONTROL = /^xtm\.(tap|params\.tap|logic\.tap)$|automation|look\.worn|latestTapRelease|versionPrompted|tapVersionReload|restartTap|cupHours|update-ready|\.pool\.(seen|touched)$|rewindle\.client/i;
-/** The keys that the XTM keeps in the STATEBASE (Statebase.WBSps.ca/web/statebase.ts, SHARED). */
+/** The keys that the XTM keeps in the STATEBASE (SUB MODULE - Statebase.WBSps.ca/web/statebase.ts, SHARED). */
 const SHARED = [/^xtm\.placement\.(v1|inputs)$/, /^xtm\.(sports|places)\.pick$/, /\.names$/, /\.(tapes|tapecols|tapeink)$/, /^wr\.(fallback|rowRx)$/, /^xtm\.coms\.keys$/];
 
 type Leaf = string[];

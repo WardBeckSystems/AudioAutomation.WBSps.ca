@@ -13,7 +13,7 @@
  * Each change names that delay (`delay`), and the recorder stamps it that much earlier; the network's part stays in.
  */
 import type { Address, Change, ControlKind, Source, Value } from '../model';
-import type { AnalysisWindow } from '../../../Scanalyzers.WBSps.ca/web/engine';
+import type { AnalysisWindow } from '../../../SUB MODULE - Scanalyzers.WBSps.ca/web/engine';
 
 /** Half of the 8192 sample window of the finder at 48 kilohertz. */
 export const NOTE_DELAY_SECONDS = 0.085;
@@ -162,7 +162,7 @@ export function notesSource(tap: string): Source {
     }
     if (wanted) return pending ?? Promise.resolve(audioName);
     try {
-      worker = new Worker(new URL('../../../Scanalyzers.WBSps.ca/web/worker.ts', import.meta.url), { type: 'module' });
+      worker = new Worker(new URL('../../../SUB MODULE - Scanalyzers.WBSps.ca/web/worker.ts', import.meta.url), { type: 'module' });
     } catch { return Promise.resolve('NO NOTE FINDER'); }
     worker.onmessage = (message: MessageEvent<Found>) => { if (wanted) found(message.data); };
     wanted = true;

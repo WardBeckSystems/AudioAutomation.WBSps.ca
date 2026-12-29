@@ -1,7 +1,7 @@
 {
   "format": 1,
   "interfaceVersion": 1,
-  "path": "AudioAutomation.WBSps.ca",
+  "path": "SUB MODULE - AudioAutomation.WBSps.ca",
   "shell": {
     "repository": "https://github.com/WardBeckSystems/XTM.WBSps.ca.git",
     "commit": "db1b52c5c038396cba1c11b8185f8997b133ad0b"
@@ -26,8 +26,8 @@
       "src/views/xtm/lib/dot-name"
     ],
     "otherModules": [
-      "Scanalyzers.WBSps.ca/web/engine",
-      "Scanalyzers.WBSps.ca/web/worker.ts"
+      "SUB MODULE - Scanalyzers.WBSps.ca/web/engine",
+      "SUB MODULE - Scanalyzers.WBSps.ca/web/worker.ts"
     ],
     "packages": [
       "automation.html"

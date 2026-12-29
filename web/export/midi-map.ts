@@ -2,7 +2,7 @@
 /**
  * The fixed MIDI (Musical Instrument Digital Interface) event of each console control, so that a file means the same
  * every time. Every fader is a pitch wheel. Every strip key and knob has one CC (Control Change) number: the numbers of
- * the WBS (Ward-Beck Systems) CC map (MIDI.WBSps.ca/rust/src/map.rs), carried on to the controls that map does not have.
+ * the WBS (Ward-Beck Systems) CC map (SUB MODULE - MIDI.WBSps.ca/rust/src/map.rs), carried on to the controls that map does not have.
  *
  * The console goes in sixteens: channels 1 to 16 are MIDI channels 1 to 16 on port 1, the next sixteen are on port 2,
  * and so on. Sub-groups are port 9,

@@ -7,7 +7,7 @@
 import type { Mode, Player, Store, Track } from './model';
 import { GROUPS_OF_MODE, modeGroupOf } from './model.ts';
 
-/** The same keys as Faders.WBSps.ca/web/automation-keys.ts. A choice is stored under the channel's id (every kind of
+/** The same keys as SUB MODULE - Faders.WBSps.ca/web/automation-keys.ts. A choice is stored under the channel's id (every kind of
  *  control) or under id and kind (`CH001:small-fader`), which then stands for that kind alone. */
 const STORAGE = 'xtm.automation.channels.v1';
 const WRITING = 'xtm.automation.writing.v1';
