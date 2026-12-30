@@ -55,14 +55,14 @@ input.au-screen::placeholder, .au-edl-input::placeholder { color: #a2483f; }
 input.au-screen:focus-visible { outline: 2px solid var(--focus-ring, #38bdf8); }
 input.au-screen[aria-invalid="true"], .au-edl-input[aria-invalid="true"] { color: #ffd400; }
 .au-unused { opacity: 0.4; }
-.au-message.au-alarm { animation: au-blink 1s steps(1, end) infinite; }
+.au-message.au-alarm { animation: au-blink 0.5s steps(1, end) infinite; }
 .au-message.au-alarm svg { filter: hue-rotate(50deg) brightness(1.7); }
 @keyframes au-blink { 50% { opacity: 0.3; } }
 
 /* ── lamps ── */
 .au-lamp { display: inline-flex; align-items: center; gap: 4px; font: 800 0.6rem ui-monospace, monospace; letter-spacing: 0.04em; white-space: nowrap; }
 .au-transport .au-lamp::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #3a1512; box-shadow: 0 0 0 1px #000; }
-.au-transport .au-lamp[data-on="true"]::before { background: #4ade80; box-shadow: 0 0 6px #4ade80; }
+.au-transport .au-lamp[data-on="true"]::before { background: var(--health-nominal, #4ade80); box-shadow: 0 0 6px #4ade80; }
 
 /* ── transport: one bar ── */
 .au-transport .au-body { padding-left: 14px; padding-right: 14px; flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 16px; overflow: visible; }
@@ -184,3 +184,5 @@ body.theme-wireframe .au-timeline .au-body {
 
 .au-time-code { height: var(--wbs-key); max-width: 16rem; }
 .au-time-code[hidden] { display: none; }
+/* a blink stops for a user who asks for less motion (docs/MASTER-GUIDE.md) */
+@media (prefers-reduced-motion: reduce) { .au-message.au-alarm { animation: none; } }
