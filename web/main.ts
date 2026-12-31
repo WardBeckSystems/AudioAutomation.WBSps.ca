@@ -7,7 +7,8 @@ import { dotScreens } from './dots';
 import { tapBase } from '../../src/core/tap-base';
 import type { Context, Panel, Source } from './model';
 import { createStore } from './store';
-import { linkStrips } from './strips';
+import { linkStrips, STRIP_ENTRIES } from './strips';
+import { acrossWindows, windowChannel, windowsApart } from './across-windows';
 import { linkWindows } from './link';
 import { createClock } from './clock';
 import { createPlayer } from './player';
@@ -65,7 +66,8 @@ const startSources = (): void => {
   for (const source of sources) source.start((change) => player.incoming(change));
 };
 startSources();
-every(250, linkStrips(store, player, localStorage));
+/* A window of its own has a storage of its own until the user chooses ALLOW MEMORY: the strip link then goes on a channel between the windows. */
+every(250, linkStrips(store, player, acrossWindows(localStorage, STRIP_ENTRIES, windowChannel(), windowsApart)));
 followRecording(player);
 /* The notes of others, and those of this page that wait for the Tap. */
 every(REFRESH_MILLISECONDS, () => { if (!document.hidden) void context.review?.refresh(); });
