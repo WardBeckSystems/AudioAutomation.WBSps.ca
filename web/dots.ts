@@ -9,7 +9,7 @@ import { setDotName } from '../../src/views/xtm/lib/dot-name';
 const COLUMNS: Record<string, number> = {
   'au-time-code': 11, 'au-cue': 10, 'au-target': 14, 'au-safe-count': 8, 'au-return': 5, 'au-state': 12, 'au-tap-state': 12,
   'au-message': 26, 'au-tracks': 26, 'au-source': 26, 'au-edl-count': 12, 'au-timeline-time': 12,
-  'au-timeline-empty': 26, 'au-timeline-id': 12, 'au-timeline-control': 12, 'au-timeline-label': 18
+  'au-timeline-empty': 26, 'au-timeline-id': 12, 'au-timeline-control': 12, 'au-timeline-label': 18, 'au-review-state': 26
 };
 const SCREENS = Object.keys(COLUMNS).map((name) => `.au-screen.${name}`).join(',');
 
