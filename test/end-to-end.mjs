@@ -532,15 +532,33 @@ try {
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key: name, windowsVirtualKeyCode: code });
     await sleep(150);
   };
+  /** Types on the dot keyboard of the console, which a press or a key has opened, and keeps the text with Enter. */
+  const typeOnKeyboard = async (title, text) => {
+    await until(() => evaluate(`document.querySelector('.dm-kbd-title')?.textContent === 'NAME · ${title}'`), () => evaluate(`document.querySelector('.dm-kbd-title')?.textContent ?? 'no dot keyboard'`));
+    await click(`document.querySelector('.dm-kbd [data-k="CLEAR"]')`);
+    for (const character of text) {
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', key: character, text: character });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', key: character });
+    }
+    await keyboard('Enter', 13);
+    await until(() => evaluate(`!document.querySelector('.dm-kbd')`), () => 'the dot keyboard stayed open');
+  };
+  const typeOnScreen = async (name, title, text) => {
+    await click(`document.querySelector('.au-review-${name}')`);
+    await typeOnKeyboard(title, text);
+    await sleep(200);
+  };
   const noteLines = () => evaluate(`[...document.querySelectorAll('.au-review-note')].map((line) => line.textContent)`);
   const noteState = () => evaluate(`document.querySelector('.au-review-state').title`);
   const sent = (action) => notesTap.posts.filter((post) => post.action === action);
   await press('.au-timeline', 'REVIEW');
-  await typeInto('.au-review-recording', 'not a uuid');
-  assert.equal(await evaluate(`document.querySelector('.au-review-recording').getAttribute('aria-invalid')`), 'true');
-  await typeInto('.au-review-recording', recording);
+  assert.equal(await evaluate(`document.querySelectorAll('.au-review input, .au-review textarea').length`), 0, 'the strip has a native text field');
+  await typeOnScreen('recording', 'RECORDING UUID', 'not a uuid');
+  assert.deepEqual(await evaluate(`[document.querySelector('.au-review-recording').getAttribute('aria-invalid'), document.querySelector('.au-review-recording').dataset.shown]`), ['true', 'NOT A UUID']);
+  await typeOnScreen('recording', 'RECORDING UUID', recording);
+  assert.equal(await evaluate(`document.querySelector('.au-review-recording').getAttribute('aria-invalid')`), 'false');
   await until(async () => (await noteLines()).length === 1, noteState);
-  await typeInto('.au-review-start', '00:00:10:00');
+  await typeOnScreen('start', 'START OF THE RECORDING', '00:00:10:00');
   const [foreign] = await noteLines();
   assert.ok(foreign.startsWith('00:00:12:00') && foreign.includes(hostile) && foreign.includes('NEAREST SAMPLE, FROM THE SOURCE'), foreign);
   assert.deepEqual(await evaluate(`[document.querySelectorAll('.au-timeline img').length, window.broken ?? null]`), [0, null]);
@@ -548,42 +566,38 @@ try {
 
   await typeInto('.au-locate-field', '00:00:13:00');
   await keyboard('n', 78);
-  assert.equal(await evaluate(`document.activeElement.className`), 'au-screen au-review-text');
-  await send('Input.insertText', { text: 'Door slam' });
-  await keyboard('Enter', 13);
+  await typeOnKeyboard('NOTE', 'Door slam');
   await until(() => notesTap.notes.size === 1, noteState);
   assert.deepEqual(sent('add')[0].note.position, { sample: 144000, 'sample_rate': 48000 });
-  await keyboard('Escape', 27);
   await until(async () => !(await noteLines()).some((line) => line.includes('WAITS')), noteState);
+  assert.ok(await evaluate(`document.activeElement.classList.contains('au-review-list')`), 'the list has not the focus after the keyboard');
   await keyboard('a', 65);
-  await send('Input.insertText', { text: 'Cut it' });
-  await keyboard('Enter', 13);
+  await typeOnKeyboard('ANSWER', 'Cut it');
   await until(() => sent('answer').length === 1, noteState);
-  await keyboard('Escape', 27);
   await keyboard('d', 68);
   await until(() => [...notesTap.notes.values()][0].note.state === 'done', noteState);
   assert.ok(await evaluate(`!!${keyIn('.au-timeline', 'REOPEN')}`));
   proved('N writes a note on its sample, A answers it and D closes it, by the keyboard alone');
 
   // The range is in the first seconds of the take: the recording starts there for this step.
-  await typeInto('.au-review-start', '00:00:00:00');
+  await typeOnScreen('start', 'START OF THE RECORDING', '00:00:00:00');
   await press('.au-timeline', 'HOME');
   const [rulerLeft, rulerTop] = await evaluate(`(() => { const box = document.querySelector('.au-timeline-ruler').getBoundingClientRect(); return [box.x, box.y]; })()`);
   for (const [type, across, buttons] of [['mousePressed', 40, 1], ['mouseMoved', 120, 1], ['mouseReleased', 120, 0]]) {
     await send('Input.dispatchMouseEvent', { type, 'x': rulerLeft + across, 'y': rulerTop + 10, button: 'left', buttons, clickCount: 1, modifiers: 8 });
   }
-  await evaluate(`document.querySelector('.au-review-text').value = 'Whole phrase'`);
   await press('.au-timeline', 'ADD RANGE');
+  await typeOnKeyboard('NOTE', 'Whole phrase');
   await until(() => sent('add').length === 2, noteState);
   const ranged = sent('add')[1].note;
   assert.ok(ranged.text === 'Whole phrase' && ranged.position.duration_samples > 0, JSON.stringify(ranged));
-  await typeInto('.au-review-start', '00:00:10:00');
+  await typeOnScreen('start', 'START OF THE RECORDING', '00:00:10:00');
   await typeInto('.au-locate-field', '00:00:13:00');
   proved(`ADD RANGE puts a note on the selected time (${ranged.position.duration_samples} samples)`);
 
   const notesBefore = notesTap.notes.size;
   notesTap.there = false;
-  await typeInto('.au-review-text', 'Written while the Tap was away');
+  await typeOnScreen('text', 'NOTE', 'Written while the Tap was away');
   await until(async () => (await noteState()).startsWith('NO TAP, 1 WAITING'), noteState);
   await load('Page.reload');
   await press('.au-timeline', 'REVIEW');
