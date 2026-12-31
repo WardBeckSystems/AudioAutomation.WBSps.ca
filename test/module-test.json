@@ -1,0 +1,4 @@
+{
+  "checks": ["node --test SUB MODULE - AudioAutomation.WBSps.ca/test/*.test.mjs"],
+  "views": []
+}
