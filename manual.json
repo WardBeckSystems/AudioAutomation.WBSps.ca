@@ -123,7 +123,7 @@
       ],
       "faults": [
         {"sign": "A control does not play back.", "cause": "It is SAFE, or its mode is OFF or WRITE.", "remedy": "Pick the track, put SAFE out and push READ or TOUCH."},
-        {"sign": "A mode key is lit by half.", "cause": "The selected tracks have different modes.", "remedy": "Push the mode that all of them must have."},
+        {"sign": "A mode key is lit with its upper left corner cut away.", "cause": "The key is partly on: the selected tracks have different modes.", "remedy": "Push the mode that all of them must have."},
         {"sign": "The talk keys do not play back.", "cause": "TALK ARM is out.", "remedy": "Push TALK ARM, and make sure that nobody can go on air by accident."},
         {"sign": "SAFE does nothing.", "cause": "No track is selected.", "remedy": "Pick the tracks in the TIMELINE first."}
       ]
