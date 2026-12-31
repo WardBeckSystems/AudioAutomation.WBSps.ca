@@ -4,10 +4,11 @@
   "path": "SUB MODULE - AudioAutomation.WBSps.ca",
   "shell": {
     "repository": "https://github.com/WardBeckSystems/XTM.WBSps.ca.git",
-    "commit": "db1b52c5c038396cba1c11b8185f8997b133ad0b"
+    "commit": "b9ffeea9005bfe1d02e7f50dd8909aeb028a77d7"
   },
   "takes": {
     "shell": [
+      "--test",
       "css/themes/apk.css",
       "css/themes/autocad.css",
       "css/themes/leitch.css",
@@ -38,7 +39,6 @@
   },
   "selfContained": false,
   "notYet": [
-    "imports other modules: Scanalyzers.WBSps.ca",
-    "has no tests (test/module-test.json)"
+    "imports other modules: SUB MODULE - Scanalyzers.WBSps.ca"
   ]
 }
