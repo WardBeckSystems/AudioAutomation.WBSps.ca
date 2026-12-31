@@ -497,6 +497,9 @@ The Audio Tap keeps the snapshots and the cue list, so each window sees the same
 
 `automation.html` of the XTM, or XTM menu **RECORDING ▸ AUTOMATION** (**POP OUT** gives it a window of its own).
 
+The automation keys of the console's strips and the editor follow each other in each window, also in a window of its
+own before you choose **ALLOW MEMORY**: the choice then goes between the windows and is kept nowhere on the disk.
+
 ## Tutorial
 
 Ten minutes, no hardware, no Audio Tap. You automate a fan.

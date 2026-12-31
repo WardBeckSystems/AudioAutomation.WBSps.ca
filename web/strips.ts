@@ -11,6 +11,8 @@ import { GROUPS_OF_MODE, modeGroupOf } from './model.ts';
  *  control) or under id and kind (`CH001:small-fader`), which then stands for that kind alone. */
 const STORAGE = 'xtm.automation.channels.v1';
 const WRITING = 'xtm.automation.writing.v1';
+/** The entries of the browser's storage that the link reads and writes. Why: main.ts carries them to the other windows (across-windows.ts). */
+export const STRIP_ENTRIES: readonly string[] = [STORAGE, WRITING];
 const CHOICES: readonly string[] = ['off', 'read', 'touch', 'latch', 'write', 'safe', 'trim-read', 'trim-write', 'trim-latch', 'trim-touch'];
 /** Beside a choice, under its name and this: the choice is what an editor says of one control, not a press. It sets no
  *  other control, in no window. It holds while it is equal to the choice; a press on the strip takes it away. */
