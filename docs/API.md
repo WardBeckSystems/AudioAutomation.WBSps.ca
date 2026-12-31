@@ -204,7 +204,7 @@ The POST headers of the statebase source carry `X-WBS-Client: automation` once t
 | IndexedDB `wbs-automation-takes` | saved versions |
 | `au-registers:<project>/<title>` | the eight time registers |
 | `au.notes.flow` | the flow the note finder hears |
-| `xtm.automation.channels.v1` | the strip keys, by channel (`CH001`) or channel and kind (`CH001:cut`): a mode or `safe` |
+| `xtm.automation.channels.v1` | the strip keys, by channel (`CH001`) or channel and kind (`CH001:cut`): a mode or `safe`. The same name with `:reported` holds the same mode when an editor set it for one control: it sets no other |
 | `xtm.automation.writing.v1` | `at`, `channels`: what the editor is writing |
 | `xtm.automation.hand.v1` | `down <time>` or `up <time>`: a pointer on a fader or knob of a console window |
 | `xtm.look.worn` | the look the console wears |
