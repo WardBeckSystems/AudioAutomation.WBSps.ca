@@ -209,11 +209,10 @@ function mount(host: HTMLElement, context: Context): () => void {
       const count = keys().filter((key) => store.track(key)?.trim?.length).length;
       if (!count) say('NO TRIM');
       else {
-        run(label, (tracks, take, list) => {
+        run(label, (tracks, _take, list) => {
           if (label === 'CLEAR TRIM') for (const track of tracks) if (list.includes(track.key)) delete track.trim;
-          return { tracks: count, events: 0, skipped: [], clipped: 0 };
+          return { tracks: count, clipped: 0, removed: 0, missing: [] };
         });
-        say(`${label} ${count} TRACK${count === 1 ? '' : 'S'}`);
       }
     } else if (action === 'clear') run('CLEAR', (tracks, take, list) => clearRange(tracks, list, from, to, pass()));
     else if (action === 'extract') run('EXTRACT', (tracks, take, list) => extract(tracks, list, from, to));

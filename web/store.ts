@@ -47,7 +47,8 @@ const LONGEST_WAIT_MILLISECONDS = 4000;
 const UNDO_LIMIT = 200;
 
 const emptyMeta = (): Meta => ({ project: '', title: '', comment: '', started: null, frameRate: 30, passes: 0, passStarts: {}, markers: [], sets: {} });
-const copyMeta = (meta: Meta): Meta => ({
+/** A take of an older file has no start of each pass. */
+const copyMeta = (meta: Omit<Meta, 'passStarts'> & Pick<TakeFile, 'passStarts'>): Meta => ({
   project: meta.project, title: meta.title, comment: meta.comment, started: meta.started, frameRate: meta.frameRate,
   passes: meta.passes,
   passStarts: { ...meta.passStarts },

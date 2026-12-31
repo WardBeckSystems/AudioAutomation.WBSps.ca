@@ -213,7 +213,7 @@ export function takeOfJournal(answer: JournalAnswer, frameRate: number): TakeFil
   /** Puts a control where a keyframe found it, unless a command around the reading of the keyframe tells it already. */
   function correct(found: Omit<Move, 'value'>, value: Value, time: number, until: number): void {
     const events = tracks.get(trackKey(found.address))?.events;
-    const place = events ? events.findLastIndex((event) => event.time <= time) : -1;
+    const place = events ? events.filter((event) => event.time <= time).length - 1 : -1;
     const before = events?.[place] ? events[place]!.value : first.get(trackKey(found.address));
     // A control that the start does not know may have stood there all the time.
     if (before === undefined || same(before, value)) return;
