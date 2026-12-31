@@ -4,6 +4,8 @@
  * A change of any device is a Change; recorded, it is an AutomationEvent on the Track of its control. A track starts
  * the first time its control moves. Times are seconds from the start of the take.
  */
+import type { ReviewNotes } from './review-notes';
+
 export type Device = 'console' | 'routing' | 'intercom' | 'turret' | 'keys' | 'processing' | 'notes' | 'system';
 export type Value = number | boolean | string | null;
 export type ControlKind = 'level' | 'switch' | 'choice' | 'note';
@@ -64,8 +66,13 @@ export interface Track {
   trim?: TrimPoint[];
 }
 
-/** `started`: the time of day of second 0 while the marker was put down (see take.ts). */
-export interface Marker { time: number; label: string; started?: number }
+/** `started`: the time of day of second 0 while the marker was put down (see take.ts). `over`: how long it lasts, in
+ *  seconds. `note`: the identifier of the review note that an exported file made it from. */
+export interface Marker { time: number; label: string; started?: number; over?: number; note?: string }
+
+/** The recording that the take goes with: its UUID (Universally Unique Identifier) in the catalogue of the Tap, and the
+ *  second of the take at which its first sample stands. The review notes are notes on it. */
+export interface Recording { uuid: string; start: number }
 
 /** A whole take, as saved. */
 export interface TakeFile {
@@ -84,6 +91,7 @@ export interface TakeFile {
   markers: Marker[];
   /** Named sets of track id; a set may name another set. */
   sets: Record<string, string[]>;
+  recording?: Recording;
 }
 
 export interface Store {
@@ -225,6 +233,8 @@ export interface Context {
   onSelect(listener: () => void): () => void;
   /** The Audio Tap's address. */
   tap: string;
+  /** The review notes on the recording of the take (review-notes.ts). */
+  review?: ReviewNotes;
 }
 
 export interface Panel {

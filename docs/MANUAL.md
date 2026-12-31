@@ -144,6 +144,30 @@ and lights when the track is being written.
 
 Editing is refused (**STOP FIRST**) while a pass is open. **NOTHING FITS THERE**: the block cannot go on those tracks.
 
+### Review notes
+
+**REVIEW** opens a strip with the notes on the recording of the take. The notes are in the catalogue of the Audio Tap, so everybody
+whose editor names the same recording sees them. They look for news every ten seconds.
+
+| To | Do |
+|---|---|
+| Name the recording | type its UUID (Universally Unique Identifier) in RECORDING, and in START the time code at which it starts in the take. **FIND IT** shows when the Tap has the file but not in its catalogue |
+| Write a note | N, type, Enter: it stands at the playhead. **ADD RANGE** puts it on the selected range of time |
+| Pick a note | press it, or Up and Down in the list; Enter goes there |
+| Answer | A, type, Enter |
+| Close, or open again | D, or DONE |
+| Sign | NAME. Others see your name, and files have it, only while **SHOW NAME** is lit when you write |
+| Give up what the Tap refused | pick the note, Delete |
+
+A note on a source of the recording is shown too, at its place in this recording. **NEAREST SAMPLE**: the sample rates differ
+and the place falls between two samples. **PLACE NOT KNOWN** says why. **CUT AWAY** counts the notes about a part that is not in
+this recording.
+
+**NO TAP … WAITING**: what you write is kept in this browser and sent when the Tap is back. **SOMEBODY ELSE CHANGED IT**: your
+change was not made; look at the note and do it again. UNDO does not undo notes.
+
+The EDL, OTIO, MIDI and TEXT files have the notes as markers, without those that are done.
+
 ## 6. EDL
 
 ![EDL](images/edl.png)
@@ -288,6 +312,7 @@ Passwords, tokens, accounts and mail addresses are never read into a take.
 | Key | Does |
 |---|---|
 | Space | run or stop |
+| N | write a review note |
 | Control+Z | undo |
 | Control+Shift+Z, Control+Y | redo |
 | Home | top of the take |
