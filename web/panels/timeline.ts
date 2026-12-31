@@ -8,6 +8,8 @@ import type { AutomationEvent, Context, ControlKind, Panel, Track, Value } from 
 import { clearRange, copyClip, pasteClip, type Clip } from '../edit.ts';
 import { familyOf, inChannelOrder, type Family } from '../order.ts';
 import { createLoop } from '../loop.ts';
+import { timesOf } from '../review-notes.ts';
+import { reviewStrip } from './review.ts';
 
 /* ── arithmetic, without a page ─────────────────────────────────────────────────────────────────────────────────── */
 
@@ -289,8 +291,35 @@ function mount(host: HTMLElement, context: Context): () => void {
     key('+', 'Zoom in (also Control and the wheel)', () => zoom(width / 2, 1.5)),
     key('FIT', 'Show the whole take', () => { view = { start: 0, scale: clamp(width / endOfTake(), MINIMUM_SCALE, MAXIMUM_SCALE) }; schedule(); }));
   foot.append(zooming, pan);
-  root.append(tools, top, empty, scroller, foot);
+  const review = reviewStrip(context, () => refuse());
+  tools.append(review.key);
+  root.append(tools, review.strip, top, empty, scroller, foot);
   host.append(root);
+
+  /** The review notes with a place, as they stand in the take. */
+  const notePlaces = (): { time: number; over: number; picked: boolean; done: boolean; text: string }[] => {
+    const { recording } = store.take();
+    return (context.review?.list() ?? []).flatMap((note) => timesOf(note, recording)
+      .map((place) => ({ ...place, picked: note.identifier === review.picked(), done: note.state === 'done', text: note.text })));
+  };
+  /** A review note: a post over the lanes, a band for its length, and on the ruler its first words. */
+  function paintNotes(paint: CanvasRenderingContext2D, down: number, colours: Colours, lettered: boolean): void {
+    for (const { time, over, picked, done, text } of notePlaces()) {
+      const across = timeToAcross(view, time);
+      if (across > width || across + over * view.scale < 0) continue;
+      paint.globalAlpha = done ? 0.35 : 1;
+      paintLine(paint, time, down, colours.note, picked ? 3 : 1);
+      paint.fillStyle = colours.note;
+      if (lettered) {
+        if (over) paint.fillRect(across, 0, over * view.scale, 3);
+        paint.fillText([...text].slice(0, 24).join(''), across + 4, 7);
+      } else if (over && picked) {
+        paint.globalAlpha = 0.12;
+        paint.fillRect(across, 0, over * view.scale, down);
+      }
+      paint.globalAlpha = 1;
+    }
+  }
 
   const endOfTake = (): number => {
     let end = Math.max(10, clock.time);
@@ -299,6 +328,7 @@ function mount(host: HTMLElement, context: Context): () => void {
       if (last) end = Math.max(end, last.time + (last.over ?? 0));
     }
     for (const marker of store.take().markers) end = Math.max(end, marker.time);
+    for (const { time, over } of notePlaces()) end = Math.max(end, time + over);
     return end;
   };
 
@@ -386,7 +416,7 @@ function mount(host: HTMLElement, context: Context): () => void {
       return;
     }
     if (!(event.ctrlKey || event.metaKey)) {
-      const point = event.altKey ? undefined : { i: loopIn, o: loopOut, l: loopSwitch }[event.key.toLowerCase()];
+      const point = event.altKey ? undefined : { i: loopIn, o: loopOut, l: loopSwitch, 'n': review.write }[event.key.toLowerCase()];
       if (point) { event.preventDefault(); point(); }
       return;
     }
@@ -635,6 +665,7 @@ function mount(host: HTMLElement, context: Context): () => void {
       });
     }
     for (const marker of store.take().markers) paintLine(paint, marker.time, height, colours.marker);
+    paintNotes(paint, height, colours, false);
     for (const point of [loop.from, loop.to]) if (point !== null) paintLine(paint, point, height, colours.marker);
     paintLine(paint, clock.time, height, colours.head, 2);
   }
@@ -672,6 +703,7 @@ function mount(host: HTMLElement, context: Context): () => void {
       paintLine(paint, marker.time, RULER_HEIGHT, colours.marker, 2);
       paint.fillText(marker.label, timeToAcross(view, marker.time) + 4, 7);
     }
+    paintNotes(paint, RULER_HEIGHT, colours, true);
     paintLine(paint, clock.time, RULER_HEIGHT, colours.head, 2);
   }
 
@@ -943,7 +975,7 @@ function mount(host: HTMLElement, context: Context): () => void {
   /* A change of look sets a class or style on the page: paint again in the new colours. */
   const looks = new MutationObserver(schedule);
   for (const target of [document.documentElement, document.body]) looks.observe(target, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
-  const stops = [store.subscribe(schedule), clock.subscribe(schedule), player.subscribe(schedule), context.onSelect(schedule)];
+  const stops = [store.subscribe(schedule), clock.subscribe(schedule), player.subscribe(schedule), context.onSelect(schedule), review.follow(schedule)];
   render();
 
   return () => {

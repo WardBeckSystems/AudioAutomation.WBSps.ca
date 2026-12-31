@@ -417,6 +417,8 @@ export function moveMarkers(take: TakeFile, at: number, length: number): void {
   take.markers = take.markers
     .filter((marker) => length > 0 || marker.time < at || marker.time >= at - length)
     .map((marker) => (marker.time >= at ? { ...marker, time: round(marker.time + length) } : marker));
+  // The recording and its notes go along when the cut is before it. A cut inside it does not cut the recording.
+  if (take.recording && take.recording.start >= at) take.recording.start = Math.max(at, round(take.recording.start + length));
 }
 
 /**

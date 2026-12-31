@@ -116,6 +116,21 @@ body.theme-wireframe .au-timeline .au-body {
 .au-timeline-head .wbs-key { font-size: 0.55rem; min-width: 0; padding: 0; }
 .au-timeline-empty.dm-name { align-self: center; width: min(32rem, 90%); margin: 8px 0; flex: none; }
 
+/* the review notes: a strip under the keys, opened with REVIEW */
+.au-review { flex: none; display: flex; flex-direction: column; gap: 3px; padding: 3px 0; border-top: 1px solid var(--wbs-edge, #0c0e10); }
+.au-review input.au-screen { height: var(--wbs-key); text-transform: none; }
+.au-review-recording { flex: 1 1 19rem; width: 19rem; }
+.au-review-start { width: 7.5rem; }
+.au-review-state.dm-name { width: 13rem; }
+.au-review-text { flex: 1 1 14rem; width: 14rem; }
+.au-review-name { width: 8rem; }
+.au-review-list { max-height: 8.5rem; min-height: 1.6rem; overflow: auto; outline-offset: -1px; text-transform: none; }
+.au-review-list:focus-visible { outline: 2px solid var(--focus-ring, #38bdf8); }
+.au-review-note { padding: 1px 6px; cursor: pointer; overflow-wrap: anywhere; white-space: pre-wrap; }
+.au-review-note[data-state="done"] { opacity: 0.55; }
+.au-review-note[aria-selected="true"] { background: #ff3b2f; color: #100; opacity: 1; }
+.au-review-answer { display: block; padding-left: 3ch; }
+
 /* ── EDL ── */
 .au-event-list .au-body { overflow: hidden; }
 .au-edl { gap: 4px; flex: 1 1 0; min-height: 0; }
