@@ -184,5 +184,7 @@ body.theme-wireframe .au-timeline .au-body {
 
 .au-time-code { height: var(--wbs-key); max-width: 16rem; }
 .au-time-code[hidden] { display: none; }
+.au-notes-feed { height: var(--wbs-key); max-width: 16rem; }
+.au-notes-feed[hidden] { display: none; }
 /* a blink stops for a user who asks for less motion (docs/MASTER-GUIDE.md) */
 @media (prefers-reduced-motion: reduce) { .au-message.au-alarm { animation: none; } }

@@ -58,8 +58,8 @@ While RECORD is in and time runs, the editor writes each move of a fader, key or
 | 14 | **LOCAL ZERO** | Shows each time counted from the local zero. |
 | 15 | **24, 25, 29.97 DROP, 29.97 and 30** | Set the frames each second. |
 | 16 | **UNDO and REDO** | Take the last edit or pass back, and do it again. They do not work while a pass is open. |
-| 17 | **NOTES** | Listens for notes, chords, tempo and beats in the sound and writes them in the take. RECORD puts it in by itself. |
-| 18 | **MTC OUT** | Opens the list of MIDI outputs and sends MIDI Time Code to the one that you pick. |
+| 17 | **NOTES and its list** | Listens for notes, chords, tempo and beats in the sound and writes them in the take. RECORD puts it in by itself. The list comes at the first push and picks the sound: MASTER OUTPUT or another flow of the Audio Tap. |
+| 18 | **MTC OUT, MMC and their list** | MTC OUT opens the list of MIDI outputs and sends MIDI Time Code to the one that you pick. MMC (MIDI Machine Control) sends stop, play, record and locate to that output, and obeys them from each MIDI input. |
 | 19 | **FULL SCREEN** | Fills the screen with the editor. Push it again, or push Escape, to leave. |
 | 20 | **Source lamps** | Show which parts are on line: CONSOLE, ROUTING, INTERCOM, STATEBASE and NOTE FINDER. |
 
@@ -91,6 +91,15 @@ While RECORD is in and time runs, the editor writes each move of a fader, key or
 4. Push RUN.
 
 **Result:** The other machine follows the time of the editor.
+
+#### How to start and stop another machine with the editor, or the editor with another machine
+
+1. Connect the machine to a MIDI output and a MIDI input of this computer.
+2. Push MMC and permit MIDI when the browser asks.
+3. Pick the output in the list.
+4. Push RUN, STOP or LOCATE, or push the keys of the other machine.
+
+**Result:** Each of the two starts, stops and locates the other. A start with RECORD in is sent as record.
 
 #### If something is wrong
 

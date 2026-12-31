@@ -20,8 +20,8 @@ export const NOTE_DELAY_SECONDS = 0.085;
 /** A chord must also stay for two more windows of 0.1 seconds. */
 export const CHORD_DELAY_SECONDS = 0.285;
 
-/** The flow that is heard, unless this browser keeps another under FLOW_KEY. */
-const MASTER_FLOW = 'wbs-flow-master-stereo';
+/** The flow that is heard, unless this browser keeps another under FLOW_KEY: the master output of the Audio Tap. */
+export const MASTER_FLOW = 'wbs-flow-master-stereo';
 const FLOW_KEY = 'au.notes.flow';
 /** The finder steps through its fine analysis once for each 1024 samples, so a longer block would repeat one step. */
 const BLOCK_LENGTH = 1024;
@@ -40,6 +40,25 @@ export function setNoteListening(on: boolean): Promise<string> {
   return current ? current.listen(on) : Promise.resolve('NO NOTE SOURCE');
 }
 export function noteListening(): boolean { return current?.wanted ?? false; }
+
+/** The flow that the finder hears. */
+export function noteFeed(): string {
+  try { return localStorage.getItem(FLOW_KEY) || MASTER_FLOW; } catch { return MASTER_FLOW; }
+}
+
+/**
+ * Picks the flow that the finder hears, and keeps the choice in this browser ('' or the master output: the choice is
+ * forgotten). While it listens it goes over to the new flow. Gives the name of the audio heard, or the fault ('' when
+ * it does not listen).
+ */
+export async function setNoteFeed(flow: string): Promise<string> {
+  try {
+    if (!flow || flow === MASTER_FLOW) localStorage.removeItem(FLOW_KEY); else localStorage.setItem(FLOW_KEY, flow);
+  } catch { /* storage is full or shut: the choice holds for nothing */ }
+  if (!noteListening()) return '';
+  await setNoteListening(false);
+  return setNoteListening(true);
+}
 
 export function notesSource(tap: string): Source {
   let emit: ((change: Change) => void) | null = null;
@@ -137,19 +156,15 @@ export function notesSource(tap: string): Source {
     try { hello = JSON.parse(text); } catch { return; }
     if (!hello.found || !hello.rate) return fault('NO SUCH AUDIO ON THE TAP');
     rate = hello.rate;
-    audioName = hello.label || flowName();
+    audioName = hello.label || noteFeed();
     online = true;
     clearTimeout(retry);
     say(audioName);
   }
 
-  function flowName(): string {
-    try { return localStorage.getItem(FLOW_KEY) || MASTER_FLOW; } catch { return MASTER_FLOW; }
-  }
-
   function open(): void {
     rate = 0;
-    try { socket = new WebSocket(`${tap.replace(/^http/, 'ws')}/api/egress/${encodeURIComponent(flowName())}`); } catch { return fault('NO AUDIO TAP'); }
+    try { socket = new WebSocket(`${tap.replace(/^http/, 'ws')}/api/egress/${encodeURIComponent(noteFeed())}`); } catch { return fault('NO AUDIO TAP'); }
     socket.binaryType = 'arraybuffer';
     socket.onmessage = (message) => { if (typeof message.data === 'string') greet(message.data); else hear(message.data as ArrayBuffer); };
     socket.onclose = () => fault('NO AUDIO TAP');

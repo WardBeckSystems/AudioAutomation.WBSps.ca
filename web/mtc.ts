@@ -17,11 +17,11 @@ const AHEAD_SECONDS = 0.1;
 const LOCATE_SECONDS = 0.3;
 
 /** The rate code of MIDI Time Code. 29.97 non-drop has none of its own and goes as 30. */
-const rateCode = (frameRate: number): number => (frameRate === 24 ? 0 : frameRate === 25 ? 1 : frameRate === 29.97 ? 2 : 3);
+export const rateCode = (frameRate: number): number => (frameRate === 24 ? 0 : frameRate === 25 ? 1 : frameRate === 29.97 ? 2 : 3);
 const actualRate = (frameRate: number): number => (frameRate === 29.97 || (frameRate > 29.9 && frameRate < 30) ? 30000 / 1001 : frameRate);
 
 /** Hours, minutes, seconds and frames from the clock's time code text. */
-const parts = (timeCode: string): number[] => timeCode.replace('-', '').split(/[:;]/).map(Number);
+export const parts = (timeCode: string): number[] => timeCode.replace('-', '').split(/[:;]/).map(Number);
 
 export function fullFrame(timeCode: string, frameRate: number): number[] {
   const [hours, minutes, seconds, frames] = parts(timeCode);
