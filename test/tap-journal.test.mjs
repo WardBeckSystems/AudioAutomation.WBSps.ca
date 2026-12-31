@@ -58,4 +58,58 @@ const whole = await readJournal('http://tap', async (address) => {
 });
 assert.equal(whole.events.length, 700);
 assert.deepEqual(asked, ['http://tap/api/journal?after=0', 'http://tap/api/journal?after=500']);
+
+// An older Tap lists no keyframes, and none is asked for: that is the take above.
+assert.deepEqual(whole.keyframes, []);
+
+// The later keyframes.
+const desk = (hostLevel, on = true) => ({
+  '/api/faders': { ...answer.state['/api/faders'], channels: [{ ...answer.state['/api/faders'].channels[0], level_db: hostLevel, on }] }
+});
+const router = (inputs) => ({ '/api/router': { outputs: [{ out: 1, label: 'MONITOR', kind: 'out', 'n': 1, inputs }] } });
+const keyframe = (number, seconds, state, lasting = 0.2) => ({ number, tai: tai(seconds), 'read_until': tai(seconds + lasting), state });
+const movesWith = (events, keyframes) => Object.fromEntries(takeOfJournal({ ...answer, events, keyframes }, 30).tracks
+  .map((track) => [track.key, track.events.map((event) => [event.time, event.value, event.was, event.from])]));
+
+// What no command told is put right at the nearest keyframe, on a track of its own when it has none, and stays right
+// for the commands after it. A keyframe that agrees adds nothing.
+assert.deepEqual(movesWith(
+  [line(10, '/api/faders', { ch: 1, level_db: -4 }), line(900, '/api/faders', { ch: 1, level_db: 0 })],
+  [keyframe(3, 1200, { ...desk(0), ...router(['b']) }), keyframe(2, 600, { ...desk(-7.5), ...router(['b']) })]
+), {
+  'console/CH001/fader': [[0, -10, -10, 'keyframe'], [10, -4, -10, 'page'], [600, -7.5, -4, 'keyframe'], [900, 0, -7.5, 'page']],
+  'routing/RTR01/source': [[0, 'a', 'a', 'keyframe'], [600, 'b', 'a', 'keyframe']]
+});
+// A command around the reading of a keyframe explains the difference: just before it (still carried out), or during it.
+for (const seconds of [599.5, 602]) {
+  const moves = movesWith([line(seconds, '/api/faders', { ch: 1, level_db: -4 })], [keyframe(2, 600, desk(seconds < 600 ? -10 : -4), 3)]);
+  assert.deepEqual(moves['console/CH001/fader'].map(([time, value]) => [time, value]), [[0, -10], [seconds, -4]]);
+}
+// A parameter is put right only when a command named it: the others can show a control that has its own track.
+const parameters = (gain) => ({ '/api/params': { params: [{ ...answer.state['/api/params'].params[0], value: gain }] } });
+assert.deepEqual(movesWith([], [keyframe(2, 600, parameters(-3))]), {});
+assert.deepEqual(movesWith([line(5, '/api/params', { path: 'premix/1/gain', value: -6.004 })], [keyframe(2, 600, parameters(-6)), keyframe(3, 1200, parameters(-3))])['processing/PREMIX01/gain']
+  .map(([time, value]) => [time, value]), [[0, 0], [5, -6.004], [1200, -3]]);
+
+// A fader that a surface sets as a parameter moves on its one track, and the event tells who and why.
+const withFader = structuredClone(answer);
+withFader.state['/api/params'].params.push({ path: 'faders/1/level', label: 'FADERS 1 LEVEL', module: 'faders', kind: 'number', value: -10, set: { path: '/api/faders', body: '{"ch": 1, "level_db": $v}' } });
+withFader.events = [
+  { ...line(3, '/api/faders', { ch: 1, level_db: -2 }), cause: '/api/snapshot' },
+  line(2, '/api/params', { path: 'faders/1/level', value: -8 }, 'console1')
+];
+const surface = takeOfJournal(withFader, 30);
+assert.deepEqual(surface.tracks.map((track) => [track.key, track.events.map((event) => [event.time, event.value, event.from])]),
+  [['console/CH001/fader', [[0, -10, 'keyframe'], [2, -8, 'console1'], [3, -2, 'page (/api/snapshot)']]]]);
+
+// The keyframes are listed without their state and read one by one; two parts of one keyframe are one request.
+const requests = [];
+const read = await readJournal('http://tap', async (address) => {
+  const query = new URL(address).search;
+  requests.push(query);
+  const heads = [2, 2, 3].map((number) => ({ number, tai: tai(600 * number) }));
+  return { ok: true, json: async () => (query === '?after=0' ? { events: [], keyframes: heads } : { keyframe: [keyframe(Number(query.at(-1)), 600, desk(-1))] }) };
+});
+assert.deepEqual(requests, ['?after=0', '?keyframe=2', '?keyframe=3']);
+assert.deepEqual(read.keyframes.map((one) => [one.number, !!one.state]), [[2, true], [3, true]]);
 console.log('tap journal: passed');

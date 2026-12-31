@@ -108,7 +108,8 @@ an `Error` whose message is in capitals. `to` may be `Infinity`.
 | `moveMarkers` | `(take, at, length)` |
 | `thin` | `(keys, from, to, spacing = 0.1)` |
 
-`web/tap-journal.ts`: `readJournal(tap)`, `takeOfJournal(answer, frameRate)`: the journal of the Audio Tap as a take.
+`web/tap-journal.ts`: `readJournal(tap)`, `takeOfJournal(answer, frameRate)`: the journal of the Audio Tap as a take, with
+its later keyframes. The journal of an older Tap, with the start only, loads as before.
 `web/take.ts`: `startOfPass`, `timeFromStart`, `trimAt`, `offsetValue`, `foldTrim`, `foldedTake`. `web/recall-safes.ts`:
 `placeOf`, `recallSafeHolds`. `web/notes-follow.ts`: `followRecording(player)`.
 
