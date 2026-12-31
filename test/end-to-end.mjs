@@ -44,7 +44,7 @@ const recallScene = (number, fade = 0) => { scenes.recall = { 'sequence': ++sequ
 /** Every POST the page made, in order. */
 let posts = [];
 
-function answer(method, path, body, since) {
+function answer(method, path, body, since, query) {
   if (method === 'POST' && !path.startsWith('/api/microcom')) posts.push({ path, body });
   if (path === '/api/snapshot') {
     const sceneName = (number) => scenes.snapshots.find((scene) => scene.number === number)?.name;
@@ -95,7 +95,11 @@ function answer(method, path, body, since) {
   if (path === '/api/sprockets') return { lock: false, state: 'stop' };
   if (path === '/api/journal') {
     const tai = (seconds) => String(Date.UTC(2026, 11, 28, 12) / 1000 + 37 + seconds);
+    // A second keyframe finds the fader where no command put it.
+    const second = { number: 2, tai: tai(2.5), 'read_until': tai(2.6) };
+    if (query.has('keyframe')) return { keyframe: [{ ...second, state: { '/api/faders': { channels: [{ ch: 1, label: 'KICK', level_db: -5, on: true }] } } }] };
     return {
+      keyframes: [second],
       recording: false, file: '/audio/2026-12-28 12-00-00.edl.jsonl', count: 2, opened: { tai: tai(0) },
       state: { '/api/faders': { channels: [{ ch: 1, label: 'KICK', level_db: -10, on: true }] } },
       events: [{ 'n': 1, tai: tai(1), path: '/api/faders', body: { ch: 1, level_db: -30 }, from: 'page' },
@@ -112,7 +116,7 @@ const server = createServer((request, response) => {
   request.on('data', (part) => { text += part; });
   request.on('end', () => {
     if (path.startsWith('/api/')) {
-      const reply = answer(request.method, path, text ? JSON.parse(text) : undefined, Number(query.get('since') ?? 0));
+      const reply = answer(request.method, path, text ? JSON.parse(text) : undefined, Number(query.get('since') ?? 0), query);
       response.writeHead(reply === undefined ? 404 : 200, { 'Content-Type': 'application/json' });
       response.end(JSON.stringify(reply ?? {}));
       return;
@@ -449,7 +453,7 @@ try {
   if ((await rowsNow()).some((row) => row[3].startsWith('NOTE'))) await press('body', 'LEAVE IT');
   await sleep(900);
   const logged = await rowsNow();
-  assert.deepEqual(logged.map((row) => [row[2], row[3]]), [['12:00:00', 'CH001'], ['12:00:00', 'JOURNAL.COMS.TALK'], ['12:00:01', 'CH001'], ['12:00:02', 'JOURNAL.COMS.TALK']]);
+  assert.deepEqual(logged.map((row) => [row[2], row[3]]), [['12:00:00', 'CH001'], ['12:00:00', 'JOURNAL.COMS.TALK'], ['12:00:01', 'CH001'], ['12:00:02', 'JOURNAL.COMS.TALK'], ['12:00:02', 'CH001']]);
   await locateStart();
   await sleep(500);
   posts = [];
@@ -457,6 +461,7 @@ try {
   await sleep(3500);
   await press('.au-transport', 'STOP');
   assert.ok(posted('/api/faders', (body) => body.ch === 1 && body.level_db === -30).length, 'the journalled move was not played');
+  assert.ok(posted('/api/faders', (body) => body.ch === 1 && body.level_db === -5).length, 'the second keyframe was not played');
   assert.equal(posted('/api/coms', () => true).length, 0, 'a command of the journal was sent');
   proved('TAP LOG loads the journal of the Tap, plays its moves and sends no other command of it');
   await press('.au-transport', 'FULL SCREEN');
