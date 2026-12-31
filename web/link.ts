@@ -7,10 +7,7 @@
 import type { Clock, Player, Store, TakeFile } from './model';
 
 /** The part of a BroadcastChannel that is used. */
-export interface Wire {
-  postMessage(message: unknown): void;
-  onmessage: ((event: { data: unknown }) => void) | null;
-}
+export type Wire = Pick<BroadcastChannel, 'postMessage' | 'onmessage'>;
 
 type Message =
   | { type: 'hello' | 'lead' }
