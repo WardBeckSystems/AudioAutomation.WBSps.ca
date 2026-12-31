@@ -19,7 +19,9 @@ const LOOKS_PER_MODULE_LOOK = 5;
 type Fields = Record<string, unknown>;
 /** The parts of the GET /api/faders reply that are read here (the names are the Tap's). */
 interface Send { 'level_db': number; 'pre': boolean; 'on': boolean }
-interface Strip extends Fields { 'label'?: string; 'aux'?: Send[]; 'subs'?: boolean[]; 'filt_module'?: string; 'comp_module'?: string }
+/** The second input of a channel (XTM (Ward-Beck XTM console) #429). A Tap from before it gives none. */
+interface SecondInput { 'flow': string; 'label'?: string; 'sens_db': number }
+interface Strip extends Fields { 'label'?: string; 'input'?: number; 'input_in_use'?: number; 'second'?: SecondInput; 'aux'?: Send[]; 'subs'?: boolean[]; 'filt_module'?: string; 'comp_module'?: string }
 interface Master { 'level_db': number; 'on': boolean; 'gca'?: number }
 export interface Desk { 'channels'?: (Strip & { 'ch': number })[]; 'groups'?: (Strip & { 'group': number })[]; 'aux_masters'?: Master[]; 'gcas'?: Master[] }
 export interface Modules { 'racks'?: Record<string, { 'on'?: boolean; 'keyed'?: boolean; 'key_db'?: number; 'settings'?: Fields }> }
@@ -79,7 +81,9 @@ const channelId = (channel: number) => `CH${String(channel).padStart(3, '0')}`;
 
 /** Adds the controls of one channel or sub-group. `owner` is the part of the body that names it. */
 function addStrip(add: Add, id: string, owner: Fields, strip: Strip): void {
-  const label = strip.label || undefined;
+  // The name is that of the source that the strip hears: input 2 while it is in use.
+  const second = strip.second;
+  const label = (second && strip.input_in_use === 2 ? second.label : strip.label) || undefined;
   const set = (key: string) => (value: Value): Fields => ({ ...owner, [key]: value });
   const level = (control: string, key: string, limits: Range) => add(id, control, 'level', strip[key], set(key), { ...limits, label });
   const key = (control: string, wire: string) => add(id, control, 'switch', strip[wire], set(wire), { label });
@@ -99,6 +103,12 @@ function addStrip(add: Add, id: string, owner: Fields, strip: Strip): void {
     add(id, `sub-${sub + 1}`, 'switch', assigned, (value) => ({ ...owner, subs: { [sub + 1]: value } }), { label }));
   add(id, 'gca', 'choice', strip.gca, set('gca'), { minimum: 0, maximum: 8, label });
   add(id, 'source', 'choice', strip.flow, set('flow'), { label });
+  if (second) {
+    // The two inputs of a channel: the pick fades between them; each has its own source and sensitivity.
+    add(id, 'input', 'choice', strip.input, set('input'), { minimum: 1, maximum: 2, label });
+    add(id, 'second-source', 'choice', second.flow, (value) => ({ ...owner, second: { flow: value } }), { label });
+    add(id, 'second-sensitivity', 'level', second.sens_db, (value) => ({ ...owner, second: { sens_db: value } }), { ...range(-20, 20, 'dB'), label });
+  }
   strip.aux?.forEach((send, position) => {
     const auxiliary = position + 1;
     const sendBody = (wire: string) => (value: Value): Fields => ({ ...owner, aux: auxiliary, [wire]: value });
