@@ -1,0 +1,406 @@
+{
+  "modules": [
+    {
+      "model": "M5220",
+      "name": "Automation Transport",
+      "purpose": "The M5220 runs the time of the automation editor. It records the moves of the console and plays them back. Use it to make a mix that repeats itself.",
+      "works": "While RECORD is in and time runs, the editor writes each move of a fader, key or knob into the take. RUN plays the take, and the console makes the moves again. The time follows the timecode of SPROCKETS while the recorder is locked and rolls; at all other times it follows the clock of the page. STOP keeps the pass, and ABORT throws it away.",
+      "controls": [
+        {"name": "Time screen", "does": "Shows the timecode of the take.", "match": ["[data-part=time]"]},
+        {"name": "LOCK", "does": "Lights when the time follows the timecode of SPROCKETS.", "match": ["[data-part=lock]"]},
+        {"name": "SPROCKETS or PAGE CLOCK", "does": "Tells where the time comes from.", "match": ["[data-part=clock-source]"]},
+        {"name": "RECORD", "does": "Starts time and writes the changes. The key stays in until you push it again.", "match": ["[data-action=record]"]},
+        {"name": "RUN", "does": "Plays the take. The space bar does the same.", "match": ["[data-action=run]"]},
+        {"name": "STOP", "does": "Stops time and keeps the pass. The space bar does the same.", "match": ["[data-action=stop]"]},
+        {"name": "ABORT", "does": "Throws the open pass away. Push it two times within 4 s.", "match": ["[data-action=abort]"]},
+        {"name": "Time field and LOCATE", "does": "Go to the time that you type, such as 00:01:30.", "match": ["[data-part=locate], [data-action=locate]"]},
+        {"name": "Cue screen", "does": "Shows the last cue marker before this time.", "match": ["[data-part=cue]"]},
+        {"name": "PREVIOUS, CUE and NEXT", "does": "Go to the marker before, set a marker here, and go to the next marker.", "match": ["[data-action=previous-cue], [data-action=add-cue], [data-action=next-cue]"]},
+        {"name": "1 to 8", "does": "Keep eight times. A push on an empty key keeps the time now; a push on a full key goes to its time.", "match": [".au-register"]},
+        {"name": "STORE", "does": "Lets the next push on 1 to 8 write over the time in that key.", "match": ["[data-action=store-register]"]},
+        {"name": "GRAB ZERO", "does": "Makes this time the local zero.", "match": ["[data-action=grab-zero]"]},
+        {"name": "LOCAL ZERO", "does": "Shows each time counted from the local zero.", "match": ["[data-action=local-zero]"]},
+        {"name": "24, 25, 29.97 DROP, 29.97 and 30", "does": "Set the frames each second.", "match": ["[data-action=rate]"]},
+        {"name": "UNDO and REDO", "does": "Take the last edit or pass back, and do it again. They do not work while a pass is open.", "match": ["[data-action=undo], [data-action=redo]"]},
+        {"name": "NOTES", "does": "Listens for notes, chords, tempo and beats in the sound and writes them in the take. RECORD puts it in by itself.", "match": ["[data-action=notes]"]},
+        {"name": "MTC OUT", "does": "Opens the list of MIDI outputs and sends MIDI Time Code to the one that you pick.", "match": ["[data-action=time-code]"]},
+        {"name": "FULL SCREEN", "does": "Fills the screen with the editor. Push it again, or push Escape, to leave.", "match": ["[data-action=full-screen]"]},
+        {"name": "Source lamps", "does": "Show which parts are on line: CONSOLE, ROUTING, INTERCOM, STATEBASE and NOTE FINDER.", "match": [".au-sources"]}
+      ],
+      "tasks": [
+        {
+          "title": "record a first pass and play it",
+          "steps": [
+            "Push RECORD.",
+            "Move a fader on the console.",
+            "Push STOP.",
+            "Push HOME on the TIMELINE.",
+            "Push RUN and watch the fader."
+          ],
+          "result": "The fader of the console makes your move again."
+        },
+        {
+          "title": "correct one move",
+          "steps": [
+            "Go to a point before the move with LOCATE.",
+            "Push RECORD.",
+            "Hold the fader where it should be, then let go.",
+            "Push STOP.",
+            "Push UNDO if the old move was better."
+          ],
+          "result": "The new move is in the take, and the rest did not change."
+        },
+        {
+          "title": "send the time to another machine",
+          "steps": [
+            "Connect the machine to a MIDI output of this computer.",
+            "Push MTC OUT and permit MIDI when the browser asks.",
+            "Pick the output in the list.",
+            "Push RUN."
+          ],
+          "result": "The other machine follows the time of the editor."
+        }
+      ],
+      "faults": [
+        {"sign": "You move a fader, but no track comes.", "cause": "RECORD is out, or the mode of the faders is OFF or READ.", "remedy": "Push RECORD, and push TOUCH under FADERS on the M5221."},
+        {"sign": "The console moves by itself.", "cause": "RUN plays the take on the real console.", "remedy": "Push STOP, or make the tracks SAFE."},
+        {"sign": "UNDO does not work.", "cause": "A pass is open.", "remedy": "Push STOP first."},
+        {"sign": "The source lamps are dark.", "cause": "The Audio Tap does not run on this computer.", "remedy": "Start the Ward-Beck Audio Tap."}
+      ],
+      "notes": [
+        "Keep the editor open while you work, because the editor does the recording.",
+        "A key of the keyboard does nothing to the transport while you type in a field."
+      ]
+    },
+    {
+      "model": "M5221",
+      "name": "Automation Modes",
+      "purpose": "The M5221 decides what playback and recording may do with each kind of control. Use it to write a first mix, to touch it up, or to protect a control.",
+      "works": "There are five columns: FADERS, CUTS, SENDS, SEND CUTS and SOFT SW. Each column has its own mode. READ only plays. TOUCH writes while you hold a control, and LATCH writes from the first touch until you stop. WRITE replaces everything from the start of the run. The T. modes write an offset in dB beside the moves and leave the moves as they are.",
+      "controls": [
+        {"name": "Target screen", "does": "Shows what the keys act on: ALL TRACKS, the number of selected tracks, or a set.", "match": [".au-target"]},
+        {"name": "ACT ON", "does": "Selects the picked tracks or all, a group, or a named set of channels.", "match": [".au-set-list"]},
+        {"name": "SET NAME and SET", "does": "Keep the channels of the picked tracks as a set with that name. With no track picked, SET takes that set away.", "match": [".au-set-name, .au-set-name + button"]},
+        {"name": "Mode columns", "does": "Set the mode of one kind of control. FADERS have all nine modes, and the other columns have those that fit. FADERS, CUTS and SEND CUTS start at TOUCH; SENDS and SOFT SW start at LATCH.", "match": [".au-mode-columns"]},
+        {"name": "SET ALL", "does": "Sets each track, in all columns that have the mode.", "match": [".au-set-all"]},
+        {"name": "SAFE", "does": "Protects the selected tracks: playback never moves them. The screen beside it counts the safe tracks.", "match": [".au-safe"]},
+        {"name": "TALK ARM", "does": "Lets playback open talk keys and microphone keys. It is out at the start.", "match": [".au-talk"]},
+        {"name": "ABS and REL", "does": "Select what an offset does after the pass. ABS goes back to what was there; REL keeps the offset to the end of the take.", "match": ["[title^='Absolute offset'], [title^='Relative offset']", "ABS"]},
+        {"name": "RETURN − and +", "does": "Set how long a control takes to go back after you let go in TOUCH, from 0 to 10 s. It starts at 1 s.", "match": [".au-return"]},
+        {"name": "WRITING", "does": "Names each track that is written now.", "match": [".au-lamps"]}
+      ],
+      "tasks": [
+        {
+          "title": "write a first mix",
+          "steps": [
+            "Push WRITE under FADERS.",
+            "Go to the top of the take.",
+            "Push RECORD on the transport and make the mix.",
+            "Push STOP."
+          ],
+          "result": "All faders are in the take. The mode falls back to TOUCH by itself."
+        },
+        {
+          "title": "make one voice louder in the whole song",
+          "steps": [
+            "Pick the track of the voice in the TIMELINE.",
+            "Push T.TC under FADERS.",
+            "Push RECORD and hold the fader a little higher.",
+            "Let go where the correction must end.",
+            "Push STOP."
+          ],
+          "result": "The moves are the same as before, with your offset on top."
+        },
+        {
+          "title": "keep a microphone out of the automation",
+          "steps": [
+            "Pick all tracks of the microphone.",
+            "Push SAFE.",
+            "Play the take."
+          ],
+          "result": "The controls of this microphone stay where your hand puts them."
+        }
+      ],
+      "faults": [
+        {"sign": "A control does not play back.", "cause": "It is SAFE, or its mode is OFF or WRITE.", "remedy": "Pick the track, put SAFE out and push READ or TOUCH."},
+        {"sign": "A mode key is lit by half.", "cause": "The selected tracks have different modes.", "remedy": "Push the mode that all of them must have."},
+        {"sign": "The talk keys do not play back.", "cause": "TALK ARM is out.", "remedy": "Push TALK ARM, and make sure that nobody can go on air by accident."},
+        {"sign": "SAFE does nothing.", "cause": "No track is selected.", "remedy": "Pick the tracks in the TIMELINE first."}
+      ]
+    },
+    {
+      "model": "M5222",
+      "name": "Automation Edit",
+      "purpose": "The M5222 changes a range of the take without a new pass. Use it to make levels louder, to remove moves, or to move a part to another time.",
+      "works": "The keys act on the selected tracks between FROM and TO. The range is the same as in the TIMELINE. Each edit is one step, so UNDO takes it back. The editor tries an edit on a copy first; when it is not possible, the message screen gives the reason and the take stays as it was.",
+      "controls": [
+        {"name": "FROM, TO and TARGET", "does": "Hold the start of the range, its end, and the place where it goes. NOW takes the time of the playhead.", "match": ["[data-field], [data-action^=now-]"]},
+        {"name": "WHOLE", "does": "Takes the whole take in place of the range.", "match": ["[data-action=whole]"]},
+        {"name": "RESET", "does": "Sets the three times back to the start.", "match": ["[data-action=reset]"]},
+        {"name": "Track screen", "does": "Names the selected tracks, or shows NO TRACK.", "match": [".au-tracks"]},
+        {"name": "TRIM amount", "does": "Holds the amount in dB. It starts at 0.00.", "match": [".au-amount"]},
+        {"name": "−.25, −.10, +.10 and +.25", "does": "Change the amount by that many dB.", "match": ["[data-action^=step-]"]},
+        {"name": "PREVIEW", "does": "Tells what the trim would do and changes nothing.", "match": ["[data-action=preview]"]},
+        {"name": "A/B", "does": "Changes between this amount and the one before.", "match": ["[data-action=other]"]},
+        {"name": "TRIM and CANCEL", "does": "Do the trim, or drop it.", "match": ["[data-action=trim], [data-action=cancel]"]},
+        {"name": "MODIFY, TRIM, RESET and CANCEL", "where": "Only when you change the selection during a preview", "does": "Ask what must happen to the preview now that the selection is different."},
+        {"name": "CLEAR, EXTRACT and THIN", "does": "Remove the moves in the range, keep only the range, or make fewer fader points.", "match": ["[data-action=clear], [data-action=extract], [data-action=thin]"]},
+        {"name": "COPY and SWAP", "does": "Copy the range of the first selected track to the others, or let two tracks change places.", "match": ["[data-action=copy], [data-action=swap]"]},
+        {"name": "FOLD and NO TRIM", "does": "Write the offsets of the T. modes into the moves, or take the offsets away.", "match": ["[data-action=fold-trim], [data-action=clear-trim]"]},
+        {"name": "SPLICE and SHIFT", "does": "Lay the range again at TARGET, or move it to TARGET.", "match": ["[data-action=splice], [data-action=shift]"]},
+        {"name": "CUT TIME and ADD TIME", "does": "Remove the time of the range, or put in empty time of the same length at FROM.", "match": ["[data-action=cut-time], [data-action=insert-time]"]},
+        {"name": "TAKE FILE and MERGE", "does": "Pick another saved take, and bring the range of the selected tracks in from it. The screen below shows its title.", "match": ["[data-action=file], [data-action=merge], .au-source"]},
+        {"name": "UNDO and REDO", "does": "Take the last edit back, and do it again.", "match": ["[data-action=undo], [data-action=redo]"]},
+        {"name": "Message screen", "does": "Shows what the edit did or why it did nothing.", "match": [".au-message"]}
+      ],
+      "tasks": [
+        {
+          "title": "make one part louder",
+          "steps": [
+            "Pick the tracks in the TIMELINE.",
+            "Go to the start of the part and push NOW at FROM.",
+            "Go to the end of the part and push NOW at TO.",
+            "Push +.25 until the amount is right.",
+            "Push PREVIEW and read the message.",
+            "Push TRIM."
+          ],
+          "result": "The part is louder, and the message counts the tracks."
+        },
+        {
+          "title": "use a chorus again",
+          "steps": [
+            "Select the chorus with FROM and TO.",
+            "Go to the place of the second chorus.",
+            "Push NOW at TARGET.",
+            "Push SPLICE."
+          ],
+          "result": "The moves of the first chorus also stand at the second one."
+        },
+        {
+          "title": "follow a cut in the programme",
+          "steps": [
+            "Pick all tracks.",
+            "Set FROM and TO to the part that was cut out.",
+            "Push CUT TIME."
+          ],
+          "result": "All later moves come earlier and fit the programme again."
+        }
+      ],
+      "faults": [
+        {"sign": "The message PASS OPEN shows.", "cause": "The editor records at this moment.", "remedy": "Push STOP on the transport."},
+        {"sign": "The message NOTHING TO CHANGE shows.", "cause": "No track is selected, or the range has no moves.", "remedy": "Look at the track screen, then check FROM and TO."},
+        {"sign": "The message shows CLIPPED and a number.", "cause": "The trim pushed some points to the end of the scale.", "remedy": "Push UNDO and use a smaller amount."},
+        {"sign": "The message NEEDS FROM AND TO shows.", "cause": "WHOLE is in, and this edit needs a range.", "remedy": "Put WHOLE out and set the two times."}
+      ],
+      "notes": [
+        "Pick the master track first for COPY, because the first selected track goes onto the others."
+      ]
+    },
+    {
+      "model": "M5223",
+      "name": "Automation Timeline",
+      "purpose": "The M5223 shows all tracks of the take over time. Use it to find a move, to correct it with the mouse, and to select what the other modules act on.",
+      "works": "Each control that moved has one row, in the order of the channels. A level is a line, and a key is a bar. The playhead shows the time now. What you select here is also selected in the EDIT and AUTOMATION modules.",
+      "controls": [
+        {"name": "Device keys", "does": "Show the tracks of ALL devices or of one device only.", "match": [".au-timeline-devices", "Tracks of every device"]},
+        {"name": "FIND", "does": "Shows only the tracks with your words in the name.", "match": [".au-timeline-find", "Show only the tracks whose"]},
+        {"name": "SELECT", "does": "Lets you drag over the rows to select, and drag a point to move it.", "match": ["Drag across the lanes"]},
+        {"name": "DRAW", "does": "Lets you draw a level or paint a key with the mouse.", "match": ["Drag along a lane"]},
+        {"name": "FOLLOW", "does": "Keeps the playhead on the screen while time runs.", "match": ["Keep the playhead in sight"]},
+        {"name": "HOME", "does": "Goes to the top of the take.", "match": ["Go to the top of the take"]},
+        {"name": "IN, OUT and LOOP", "does": "Set the start and the end of a loop at the playhead, and play it again and again.", "match": ["[aria-label^='Loop start'], [aria-label^='Loop end'], [aria-label^='Play from IN']"]},
+        {"name": "CUT, COPY and PASTE", "does": "Take the selected block out, keep a copy, or lay it on the selected tracks.", "match": ["[aria-label^='Take the selected block'], [aria-label^='Keep a copy'], [aria-label^='Lay the kept block']"]},
+        {"name": "Ruler", "does": "Shows the time. Press it to go there. Hold Shift and drag to select time.", "match": ["Press to locate"]},
+        {"name": "Track names", "does": "Select a track. Control adds one more, and Shift takes all between. The lamp shows the mode and lights while the track is written.", "match": [".au-timeline-names"]},
+        {"name": "SAFE", "does": "Protects this control from playback.", "match": ["Safe: playback never moves"]},
+        {"name": "Rows", "does": "Show the moves. Drag a selected block to move it; hold Alt to copy it.", "match": [".au-timeline-lanes"]},
+        {"name": "−, + and FIT", "does": "Zoom out, zoom in, and show the whole take.", "match": ["[aria-label^='Zoom'], [aria-label='Show the whole take']"]}
+      ],
+      "tasks": [
+        {
+          "title": "find and correct a move",
+          "steps": [
+            "Push FIT to see the whole take.",
+            "Type the name of the channel in FIND.",
+            "Press the ruler near the move, then push +.",
+            "Push SELECT and drag the point to the right level."
+          ],
+          "result": "The point stands at its new place, and playback uses it."
+        },
+        {
+          "title": "draw a fade",
+          "steps": [
+            "Pick the track of the fader.",
+            "Push + until the time of the fade fills the screen.",
+            "Push DRAW.",
+            "Drag along the row from the high level to the low level."
+          ],
+          "result": "The row shows your line, and the fader follows it."
+        },
+        {
+          "title": "work on one part again and again",
+          "steps": [
+            "Go to the start of the part and push IN.",
+            "Go to its end and push OUT.",
+            "Push LOOP.",
+            "Push RUN on the transport."
+          ],
+          "result": "The part plays again and again until you push LOOP or STOP."
+        }
+      ],
+      "faults": [
+        {"sign": "The text NOTHING HAS MOVED YET shows.", "cause": "The take has no moves.", "remedy": "Push RECORD on the transport and move a control."},
+        {"sign": "The text NO TRACK MATCHES shows.", "cause": "A device key or FIND hides all tracks.", "remedy": "Push ALL and clear FIND."},
+        {"sign": "The text STOP FIRST shows.", "cause": "A pass is open, and you cannot edit now.", "remedy": "Push STOP on the transport."},
+        {"sign": "The text NOTHING FITS THERE shows.", "cause": "The block does not fit on the selected tracks, such as a level on a key.", "remedy": "Pick tracks of the same kind and paste again."}
+      ]
+    },
+    {
+      "model": "M5224",
+      "name": "Automation EDL",
+      "purpose": "The M5224 lists each move of the take as one line, like an EDL (edit decision list). Use it when you need an exact time or an exact value.",
+      "works": "The lines are in the order of time. Each line has its number, the timecode, the time of day, the control and the value before and after. A click on a line also moves the playhead to it. The word PRESET marks the value of a control before its first move.",
+      "controls": [
+        {"name": "Search field", "does": "Takes a channel, a control or a time. Enter goes to the next line that fits; Shift and Enter goes back.", "match": [".au-edl-input-find"]},
+        {"name": "FIND", "does": "Goes to the next line that fits.", "match": ["Find the next line"]},
+        {"name": "◀ and ▶", "does": "Go to the line before and to the next line.", "match": ["[title='Previous line'], [title='Next line']", "Previous line"]},
+        {"name": "FOLLOW", "does": "Keeps the line at the playhead on the screen.", "match": ["Keep the line at the playhead"]},
+        {"name": "Counter", "does": "Shows how many lines are listed.", "match": [".au-edl-count"]},
+        {"name": "Device keys", "does": "Show ALL events or those of the devices that you push.", "match": [".au-edl-devices"]},
+        {"name": "List", "does": "Shows the events. Control adds a line to the selection, and Shift takes all lines between.", "match": [".au-edl-list"]},
+        {"name": "TIME", "does": "Takes the new time of the selected lines. With more lines, the others keep their distance.", "match": [".au-edl-input-time"]},
+        {"name": "VALUE", "does": "Takes the new value.", "match": [".au-edl-input-value"]},
+        {"name": "CHANGE", "does": "Writes TIME and VALUE to the selected lines.", "match": ["Write the typed value"]},
+        {"name": "ADD", "does": "Makes a new event on the same track, at TIME or at the playhead.", "match": ["Add an event"]},
+        {"name": "DELETE", "does": "Removes the selected lines.", "match": ["Delete the selected lines"]}
+      ],
+      "tasks": [
+        {
+          "title": "set one cut to the exact frame",
+          "steps": [
+            "Type the channel in the search field and push FIND.",
+            "Click the line of the cut.",
+            "Type the right timecode in TIME.",
+            "Push CHANGE."
+          ],
+          "result": "The line moves to its new place in the list."
+        },
+        {
+          "title": "add an event by hand",
+          "steps": [
+            "Click a line of the same control.",
+            "Type the time in TIME and the value in VALUE.",
+            "Push ADD."
+          ],
+          "result": "A new line stands in the list, and playback makes the move."
+        }
+      ],
+      "faults": [
+        {"sign": "TIME or VALUE turns red after CHANGE.", "cause": "The text is not a time or not a value of this control.", "remedy": "Type it like the text in the list."},
+        {"sign": "A PRESET line does not go away with DELETE.", "cause": "It goes only together with its whole track.", "remedy": "Select all lines of the track, then push DELETE."},
+        {"sign": "A line that you know is not in the list.", "cause": "A device key hides it.", "remedy": "Push ALL."}
+      ]
+    },
+    {
+      "model": "M5225",
+      "name": "Automation Takes",
+      "purpose": "The M5225 saves the take in versions and gives it to other programs. Use it at the end of each work step, and to bring an old version back.",
+      "works": "SAVE always makes a new version, so nothing is written over. The editor also saves a version by itself after each pass that you keep. The versions stay in this browser. The EDL file is the master file: only this file can come back with IMPORT.",
+      "controls": [
+        {"name": "PROJECT", "does": "Holds the name of the show.", "match": ["[data-field=project]"]},
+        {"name": "TITLE", "does": "Holds the name of the take.", "match": ["[data-field=title]"]},
+        {"name": "COMMENT", "does": "Holds a note that is saved with the take.", "match": ["[data-field=comment]"]},
+        {"name": "SAVE", "does": "Saves the take as a new version.", "match": ["[data-action=save]"]},
+        {"name": "NEW", "does": "Starts an empty take in the same project. It asks first when the take is not saved.", "match": ["[data-action=new]"]},
+        {"name": "State screen", "does": "Shows NEW, NOT SAVED, WRITING or VERSION with its number.", "match": [".au-state"]},
+        {"name": "Version list", "does": "Lists all saved versions. A push loads one.", "match": [".au-take-list"]},
+        {"name": "EDL", "does": "Saves the master file, which ends in .edl.jsonl.", "match": ["[data-action=edl]"]},
+        {"name": "CSV, OTIO, MIDI and TEXT", "does": "Save the events as a table, the markers for a video editor, a MIDI file, or a list to read.", "match": ["[data-action=csv], [data-action=otio], [data-action=midi], [data-action=text]"]},
+        {"name": "IMPORT", "does": "Loads an .edl.jsonl file.", "match": ["[data-action=import]"]},
+        {"name": "TAP LOG", "does": "Makes a take from the commands that the Audio Tap logged while SPROCKETS recorded.", "match": ["[data-action=journal]"]}
+      ],
+      "tasks": [
+        {
+          "title": "save your work",
+          "steps": [
+            "Type PROJECT and TITLE.",
+            "Push SAVE.",
+            "Push EDL and keep the file on another disk."
+          ],
+          "result": "The state screen shows VERSION with a number, and you have a copy outside the browser."
+        },
+        {
+          "title": "go back to an older version",
+          "steps": [
+            "Push SAVE to keep the take that you have now.",
+            "Look for the version in the list.",
+            "Push its name."
+          ],
+          "result": "The older take is loaded, and the new one is still in the list."
+        },
+        {
+          "title": "get a mix that nobody recorded in the editor",
+          "steps": [
+            "Make sure that SPROCKETS recorded at that time.",
+            "Push TAP LOG.",
+            "Look at the tracks in the TIMELINE.",
+            "Push SAVE."
+          ],
+          "result": "The moves of that time are a take that you can play and edit."
+        }
+      ],
+      "faults": [
+        {"sign": "The screen shows HALT FIRST.", "cause": "A pass is open.", "remedy": "Push STOP on the transport, then try again."},
+        {"sign": "IMPORT shows BAD FILE.", "cause": "The file is not a master file of this editor.", "remedy": "Use a file that the EDL key made."},
+        {"sign": "The version list is empty on another computer.", "cause": "The versions stay in the browser that saved them.", "remedy": "Take the file of the EDL key to that computer and push IMPORT."},
+        {"sign": "The screen shows NO TAP LOG.", "cause": "The Audio Tap logged no command since it started.", "remedy": "Record with SPROCKETS during the next show, then push TAP LOG."}
+      ]
+    },
+    {
+      "model": "M5226",
+      "name": "Automation Snapshots",
+      "purpose": "The M5226 stores the whole console as a snapshot and recalls it with one push. Use it for scenes: the look of the console at the start of each part of a show.",
+      "works": "The Audio Tap keeps the snapshots and the cue list, so each window sees the same. A snapshot has the state of the console at one moment. The cue list puts snapshots in order, each with its own fade time. The editor writes each recall in the take as a note, but playback never recalls a snapshot.",
+      "controls": [
+        {"name": "SNAPSHOT", "does": "Holds the name of the next snapshot.", "match": ["[data-field=snapshot]"]},
+        {"name": "FADE", "does": "Sets the fade time for RECALL and for a new cue, from 0 to 60 s in steps of 0.5 s. It starts at 0 s.", "match": ["[data-field=fade]"]},
+        {"name": "State screen", "does": "Shows how many snapshots are stored, TAP SAID NO, or NO TAP.", "match": [".au-tap-state"]},
+        {"name": "STORE", "does": "Stores the console under the lowest free number.", "match": ["[data-action=store]"]},
+        {"name": "RECALL", "does": "Sets the console to the chosen snapshot.", "match": ["[data-action=recall]"]},
+        {"name": "CUE", "does": "Puts the chosen snapshot at the end of the cue list, with the time of FADE.", "match": ["[data-action=cue]"]},
+        {"name": "Snapshot list", "does": "Lists the snapshots. A push chooses one.", "match": [".au-snapshot-list"]},
+        {"name": "BACK and GO", "does": "Fire the cue before and the next cue.", "match": ["[data-action=back], [data-action=go]"]},
+        {"name": "REMOVE CUE", "does": "Takes the chosen cue out of the list. The snapshot stays.", "match": ["[data-action=remove-cue]"]},
+        {"name": "Cue list", "does": "Lists the cues in order. The cue that was fired last is lit.", "match": [".au-cue-list"]}
+      ],
+      "tasks": [
+        {
+          "title": "prepare the scenes of a show",
+          "steps": [
+            "Set the console for the first scene.",
+            "Type its name in SNAPSHOT and push STORE.",
+            "Do the same for each scene.",
+            "Choose the first snapshot, set FADE and push CUE.",
+            "Add the other snapshots in the order of the show."
+          ],
+          "result": "The cue list has all scenes in order."
+        },
+        {
+          "title": "run the show",
+          "steps": [
+            "Look at the cue list before the first scene.",
+            "Push GO at each change of scene.",
+            "Push BACK when you went one scene too far."
+          ],
+          "result": "The console fades to each scene, and the lit cue shows where you are."
+        }
+      ],
+      "faults": [
+        {"sign": "The screen shows NO TAP.", "cause": "The Audio Tap keeps the snapshots, and it does not run.", "remedy": "Start the Ward-Beck Audio Tap."},
+        {"sign": "The screen shows TAP SAID NO.", "cause": "The Tap refused the command.", "remedy": "Rest the pointer on the screen and read the reason."},
+        {"sign": "RECALL and CUE do not react.", "cause": "No snapshot is chosen.", "remedy": "Push a snapshot in the list first."},
+        {"sign": "A recall does not move one control.", "cause": "The recall safes of the Tap protect this control.", "remedy": "Take the control out of the recall safes, then recall again."}
+      ]
+    }
+  ]
+}
