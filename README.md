@@ -226,16 +226,18 @@ same origin as the editor would share it.
 ```sh
 node --test test/*.test.mjs
 node test/end-to-end.mjs <build folder with automation.html>    # the editor in a headless browser, against a fake Tap
+node test/windows.mjs <build folder with index.html and automation.html>    # two editors and the console strips
 ```
 
-The unit tests need only this repository. The end-to-end test needs a build of the XTM.
+The unit tests need only this repository. The other two need a build of the XTM.
 
 ## Limits
 
 - The record is kept by the page or program: it must be running while the moves are made.
 - The intercom of the Audio Tap pushes no events: a talk key pressed for less than about 0.1 seconds can be missed.
 - Time code goes out as MIDI Time Code only; the editor makes no audio (linear) time code.
-- A clock in a hidden browser tab is slowed by the browser.
+- In a hidden browser tab the editor asks the Audio Tap about once a second, so moves are recorded in larger steps. Its
+  clock, playback and WRITING marks keep their pace (`web/ticker.ts`); the chase clock of the SDK is slowed.
 - Not yet tried on a running Audio Tap with real audio.
 
 Design: issues 347 to 350 of WardBeckSystems/XTM.WBSps.ca. Licence: Apache 2.0.

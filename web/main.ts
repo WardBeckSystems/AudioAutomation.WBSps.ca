@@ -11,6 +11,7 @@ import { linkStrips } from './strips';
 import { linkWindows } from './link';
 import { createClock } from './clock';
 import { createPlayer } from './player';
+import { every } from './ticker';
 import { consoleSource } from './sources/console';
 import { routingSource } from './sources/routing';
 import { intercomSource } from './sources/intercom';
@@ -62,7 +63,7 @@ const startSources = (): void => {
   for (const source of sources) source.start((change) => player.incoming(change));
 };
 startSources();
-setInterval(linkStrips(store, player, localStorage), 250);
+every(250, linkStrips(store, player, localStorage));
 followRecording(player);
 /* A console window says when a pointer is down on one of its faders or knobs (XTM src/core/hand-on-control.ts). */
 window.addEventListener('storage', (event) => {
