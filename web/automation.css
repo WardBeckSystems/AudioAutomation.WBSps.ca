@@ -118,12 +118,14 @@ body.theme-wireframe .au-timeline .au-body {
 
 /* the review notes: a strip under the keys, opened with REVIEW */
 .au-review { flex: none; display: flex; flex-direction: column; gap: 3px; padding: 3px 0; border-top: 1px solid var(--wbs-edge, #0c0e10); }
-.au-review input.au-screen { height: var(--wbs-key); text-transform: none; }
-.au-review-recording { flex: 1 1 19rem; width: 19rem; }
-.au-review-start { width: 7.5rem; }
+/* the screens that the dot keyboard types: a press opens it */
+.au-review [data-typed] { height: var(--wbs-key); cursor: pointer; }
+.au-review [data-typed]:focus-visible { outline: 2px solid var(--focus-ring, #38bdf8); }
+.au-review-recording.dm-name { width: 19rem; }
+.au-review-start.dm-name { width: 7.5rem; }
 .au-review-state.dm-name { width: 13rem; }
-.au-review-text { flex: 1 1 14rem; width: 14rem; }
-.au-review-name { width: 8rem; }
+.au-review-text.dm-name { width: 14rem; }
+.au-review-name.dm-name { width: 8rem; }
 .au-review-list { max-height: 8.5rem; min-height: 1.6rem; overflow: auto; outline-offset: -1px; text-transform: none; }
 .au-review-list:focus-visible { outline: 2px solid var(--focus-ring, #38bdf8); }
 .au-review-note { padding: 1px 6px; cursor: pointer; overflow-wrap: anywhere; white-space: pre-wrap; }
