@@ -9,6 +9,7 @@
  *
  * An imported file is not trusted: every field is checked and only known fields are copied.
  */
+import { DROP_FRAME_RATE, NON_DROP_FRAME_RATE, formatTimeCode } from '../clock.ts';
 import { trackKey } from '../model.ts';
 import type { AutomationEvent, ControlKind, Device, TakeFile, Track, Value } from '../model';
 import { foldedTake, startOfPass, timeFromStart } from '../take.ts';
@@ -26,23 +27,35 @@ const LARGEST_STRING = 2000;
 
 const two = (value: number): string => String(value).padStart(2, '0');
 
+type FrameTime = { hours: number; minutes: number; seconds: number; frames: number; hundredths: number };
+
+/**
+ * The frame that a time is in, counted as SMPTE ST 12-1 and the editor's own display count it: drop frame at 29.97, and
+ * at 29.97 without drop frame when the time is take time (no time of day). The labels lag the clock there by design.
+ */
+function countedFrameAt(seconds: number, frameRate: number): FrameTime {
+  const [hours, minutes, wholeSeconds, frames] = formatTimeCode(seconds % 86400, frameRate).split(/[:;]/).map(Number) as [number, number, number, number];
+  const position = (seconds % 86400) * NON_DROP_FRAME_RATE;
+  const hundredths = Math.max(0, Math.min(99, Math.floor((position - Math.floor(position + 1e-6)) * 100)));
+  return { hours, minutes, seconds: wholeSeconds, frames, hundredths };
+}
+
 /** The frame that a time is in: what the time codes of the files and the offset of the .mid file both name. */
-function frameAt(seconds: number, frameRate: number): { hours: number; minutes: number; seconds: number; frames: number; hundredths: number } {
+function frameAt(seconds: number, frameRate: number, ofDay: boolean): FrameTime {
   const total = Math.max(0, seconds);
+  if (frameRate === DROP_FRAME_RATE || (!ofDay && frameRate === NON_DROP_FRAME_RATE)) return countedFrameAt(total, frameRate);
   const whole = Math.floor(total);
   const minutes = Math.floor(whole / 60) % 60;
   const position = (total - whole) * frameRate;
   // The small addition keeps a time made from a frame number inside that frame; it never reaches the next second.
-  let frames = Math.min(Math.ceil(frameRate) - 1, Math.floor(position + 1e-4));
-  // Drop frame has no frame 0 and 1 in the first second of nine minutes out of ten.
-  if (frameRate === 29.97 && whole % 60 === 0 && minutes % 10 !== 0 && frames < 2) frames = 2;
+  const frames = Math.min(Math.ceil(frameRate) - 1, Math.floor(position + 1e-4));
   const hundredths = Math.max(0, Math.min(99, Math.floor((position - Math.floor(position + 1e-4)) * 100)));
   return { hours: Math.floor(whole / 3600) % 24, minutes, seconds: whole % 60, frames, hundredths };
 }
 
 /** Hours:minutes:seconds:frames; time of day in UTC when the start of the take is known. */
 export function timeCode(seconds: number, frameRate: number, started: number | null = null): string {
-  const at = frameAt(seconds + (started ?? 0), frameRate);
+  const at = frameAt(seconds + (started ?? 0), frameRate, started !== null);
   return `${two(at.hours)}:${two(at.minutes)}:${two(at.seconds)}:${two(at.frames)}`;
 }
 
@@ -271,7 +284,7 @@ function smpteOffset(started: number, frameRate: number): number[] {
   const rateBits = frameRate === 24 ? 0 : frameRate === 25 ? 1 : frameRate === 29.97 ? 2 : 3;
   const framesEachSecond = rateBits === 0 ? 24 : rateBits === 1 ? 25 : 30;
   // A rate that MIDI has no code for (an imported take) is counted at the rate of the code written.
-  const at = frameAt(started, Math.ceil(frameRate) === framesEachSecond ? frameRate : framesEachSecond);
+  const at = frameAt(started, Math.ceil(frameRate) === framesEachSecond ? frameRate : framesEachSecond, true);
   return [rateBits << 5 | at.hours, at.minutes, at.seconds, at.frames, at.hundredths];
 }
 

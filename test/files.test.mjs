@@ -1,6 +1,7 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 // node test/files.test.mjs
 import assert from 'node:assert/strict';
+import { formatTimeCode } from '../web/clock.ts';
 import { snapshotEvents } from '../web/panels/snapshots.ts';
 import { exportFile, fileBase, fromDecisionList, timeCode, toCsv, toDecisionList, toMidi, toOtio, toText } from '../web/export/files.ts';
 
@@ -51,7 +52,8 @@ const offsetAndTimeCode = (started, frameRate) => {
   return [hours >> 5, [hours & 31, minutes, seconds, frames].map(two).join(':'), timeCode(0, frameRate, started)];
 };
 const day = 20000 * 86400;
-assert.deepEqual(offsetAndTimeCode(day + 50602.9, 29.97), [2, '14:03:22:26', '14:03:22:26']);
+// Drop frame counts frames from midnight (SMPTE (Society of Motion Picture and Television Engineers) ST 12-1): at 14:03:22.9 the linear timecode of the Tap reads frame 28.
+assert.deepEqual(offsetAndTimeCode(day + 50602.9, 29.97), [2, '14:03:22:28', '14:03:22:28']);
 assert.deepEqual(offsetAndTimeCode(day + 50602.9, 30000 / 1001), [3, '14:03:22:26', '14:03:22:26']);
 assert.deepEqual(offsetAndTimeCode(day + 50460.01, 29.97), [2, '14:01:00:02', '14:01:00:02']);
 assert.deepEqual(offsetAndTimeCode(day + 50602.5, 24), [0, '14:03:22:12', '14:03:22:12']);
@@ -59,6 +61,12 @@ assert.deepEqual(offsetAndTimeCode(day + 10.999999, 25), [1, '00:00:10:24', '00:
 assert.deepEqual(offsetAndTimeCode(day + 10.999999, 30), [3, '00:00:10:29', '00:00:10:29']);
 assert.deepEqual(offsetAndTimeCode(day + 10.9, 60), [3, '00:00:10:27', '00:00:10:54']);
 assert.deepEqual(offsetAndTimeCode(-5.5, 25), [1, '00:00:00:00', '00:00:00:00']);
+// Take time (no time of day): the files name the frame that the editor shows, with and without drop frame.
+for (const frameRate of [29.97, 30000 / 1001]) {
+  for (const seconds of [0, 59.9, 60.06, 100, 599.5, 3600, 86_000]) {
+    assert.equal(timeCode(seconds, frameRate), formatTimeCode(seconds, frameRate).replace(';', ':'), `${frameRate} at ${seconds}`);
+  }
+}
 
 const lines = toDecisionList(take).trim().split('\n');
 const changedLine = (place, change) => lines.map((line, at) => at === place ? JSON.stringify({ ...JSON.parse(line), ...change }) : line).join('\n');
