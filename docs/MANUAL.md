@@ -236,8 +236,8 @@ The kind key steps through ALL, FADER, CUT, SEND, SEND CUT and SOFT (a sub-group
 mode keys then set that kind of control alone. A press on ALL takes the choices by kind away. TRIM turns READ, TOUCH,
 LATCH and WRITE into T.RD, T.TC, T.LT and T.WR. A mode that the kind does not have is dark.
 
-A strip says WRITE while any control that its key set is still in WRITE. A change of the fader in the editor lights the
-strip and changes no other control of the channel.
+A strip says WRITE while any control that its key set is still in WRITE. FADERS set to READ or WRITE in the editor lights
+the strip and changes no other control of the channel, in no editor window, also after the editor is loaded again.
 
 The keys set the controls of the channel that have a track in the take, each as soon as it has one. A channel with
 no such control yet keeps its WRITE past the end of a run, and its first control that gets a track is then written.
