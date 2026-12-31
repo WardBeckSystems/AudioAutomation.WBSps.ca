@@ -5,12 +5,10 @@
  * controls nor record, so that nothing is played or written twice.
  */
 import type { Clock, Player, Store, TakeFile } from './model';
+import { every } from './ticker.ts';
 
 /** The part of a BroadcastChannel that is used. */
-export interface Wire {
-  postMessage(message: unknown): void;
-  onmessage: ((event: { data: unknown }) => void) | null;
-}
+export type Wire = Pick<BroadcastChannel, 'postMessage' | 'onmessage'>;
 
 type Message =
   | { type: 'hello' | 'lead' }
@@ -98,7 +96,7 @@ export function linkWindows(inner: Clock, store: Store, wire: Wire, now: () => n
     }
   };
 
-  const timer = setInterval(() => { if (inner.running) sayClock(); }, SAY_MILLISECONDS);
+  const stopSaying = every(SAY_MILLISECONDS, () => { if (inner.running) sayClock(); });
 
   return {
     clock,
@@ -121,7 +119,7 @@ export function linkWindows(inner: Clock, store: Store, wire: Wire, now: () => n
     leave(): void {
       left = true;
       clearTimeout(waiting);
-      clearInterval(timer);
+      stopSaying();
     },
     /** A page back from the browser's page cache says and hears again, as a follower until it is used. */
     back(): void {

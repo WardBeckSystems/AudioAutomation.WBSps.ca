@@ -6,7 +6,11 @@
  * The journal holds each command as it came: a path and a body. A command of the console, a rack module, the router, the
  * matrix or a parameter becomes a move of the same control that this page records itself, so it plays back. Each other
  * command (intercom, recorder, snapshot …) becomes an event of the track `JOURNAL.<route>`, with its body as text: it is
- * there to be read and is never sent. The keyframe of the journal gives each track its value at the start.
+ * there to be read and is never sent. The first keyframe of the journal gives each track its value at the start.
+ *
+ * The later keyframes (one for each audio file, and each ten minutes) put right what no command told: where a control
+ * stands elsewhere than its last command left it, the track gets an event from `keyframe`. So the state at any time comes
+ * from the nearest keyframe at or before it and the commands after that. An older journal has only the first one.
  */
 import { trackKey } from './model.ts';
 import type { Address, ControlKind, TakeFile, Track, Value } from './model';
@@ -17,13 +21,23 @@ import type { MatrixReply, RouterReply } from './sources/routing';
 import { parameterAddress } from './sources/statebase.ts';
 import type { Parameter } from './sources/statebase';
 
-export interface JournalLine { tai: string; path?: string; body?: unknown; from?: string }
+export interface JournalLine {
+  tai: string; path?: string; body?: unknown; from?: string;
+  /** For what a snapshot recall or an undo set: the route that made the command. */
+  cause?: string;
+}
+/** One part of a keyframe: its reading began at `tai` and ended at `read_until`. */
+export interface KeyframeLine { number?: number; tai: string; read_until?: string; state?: Record<string, unknown> | null }
 export interface JournalAnswer {
   file: string | null;
   /** The header of the journal: when it was opened. */
   opened?: JournalLine | null;
   /** The keyframe: the answer of each route at the start. */
   state?: Record<string, unknown> | null;
+  /** The later keyframes: as the Tap lists them, without their state; `readJournal` puts the whole lines here. */
+  keyframes?: KeyframeLine[];
+  /** How many commands came too fast for the Tap and are missing. */
+  lost?: number;
   events: JournalLine[];
 }
 
@@ -36,6 +50,10 @@ interface Move { address: Address; kind: ControlKind; value: Value; label?: stri
 
 /** The body keys that name whose setting a command is: a command with one is only for a control that has it too. */
 const OWNERS = ['ch', 'group', 'aux_master', 'id', 'aux'];
+/** The time, in seconds, that a command may take until its value is seen: a keyframe does not overrule a younger one. */
+const CARRY_OUT = 1;
+/** The Tap gives a parameter to two decimal places, so a smaller difference is no change. */
+const ROUNDING = 0.0051;
 const PROBE_NUMBER = 918273;
 const PROBE_TEXT = 'probe';
 
@@ -95,37 +113,65 @@ function routingMove(path: string, body: Fields): Move | null {
   };
 }
 
+const same = (first: Value, second: Value): boolean =>
+  first === second || (typeof first === 'number' && typeof second === 'number' && Math.abs(first - second) < ROUNDING);
+
+/** The controls of the console and the rack modules in a state, and where the router and the matrix stand. */
+function controlsOf(state: Record<string, unknown>): { controls: Control[]; routes: ReturnType<typeof readRouter> } {
+  const desk = (state['/api/faders'] ?? {}) as Desk;
+  return {
+    controls: [...deskControls(desk).values(), ...moduleControls(desk, (state['/api/racks'] ?? {}) as Modules).values()],
+    routes: [
+      ...(state['/api/matrix'] ? readMatrix(state['/api/matrix'] as MatrixReply) : []),
+      ...(state['/api/router'] ? readRouter(state['/api/router'] as RouterReply) : [])
+    ]
+  };
+}
+
+const parametersOf = (state: Record<string, unknown>): Parameter[] => (state['/api/params'] as { params?: Parameter[] } | undefined)?.params ?? [];
+
+/** The command that a POST /api/params makes at the module of its parameter, when the keyframe tells it. */
+function commandOfParameter(parameter: Parameter, value: Value): { path: string; body: unknown } | null {
+  const set = parameter.set as { path?: string; body?: string } | undefined;
+  if (!set?.path || !set.body) return null;
+  try {
+    return { path: set.path, body: JSON.parse(set.body.replaceAll('$v', () => JSON.stringify(value))) };
+  } catch { return null; }
+}
+
 export function takeOfJournal(answer: JournalAnswer, frameRate: number): TakeFile {
   const state = answer.state ?? {};
-  const desk = (state['/api/faders'] ?? {}) as Desk;
-  const modules = (state['/api/racks'] ?? {}) as Modules;
-  const controls = [...deskControls(desk).values(), ...moduleControls(desk, modules).values()]
-    .map((control) => ({ control, read: reading(control) }));
-  const parameters = new Map(((state['/api/params'] as { params?: Parameter[] } | undefined)?.params ?? []).map((parameter) => [parameter.path, parameter]));
+  const start = controlsOf(state);
+  const controls = start.controls.map((control) => ({ control, read: reading(control) }));
+  const parameters = new Map(parametersOf(state).map((parameter) => [parameter.path, parameter]));
 
   /** The value of each control at the start. */
-  const first = new Map<string, Value>(controls.map(({ control }) => [trackKey(control.address), control.value]));
-  const routes = [
-    ...(state['/api/matrix'] ? readMatrix(state['/api/matrix'] as MatrixReply) : []),
-    ...(state['/api/router'] ? readRouter(state['/api/router'] as RouterReply) : [])
-  ];
-  for (const found of routes) first.set(trackKey(found.address), found.value);
+  const first = new Map<string, Value>([...start.controls, ...start.routes].map((found) => [trackKey(found.address), found.value]));
+
+  /** The moves of the console, the rack modules, the router and the matrix. */
+  function consoleMoves(path: string, body: Fields): Move[] {
+    const found: Move[] = [];
+    if (path === '/api/faders' || path === '/api/racks') {
+      for (const { control, read } of controls) {
+        const value = control.path === path ? read(body) : undefined;
+        if (value !== undefined) found.push({ ...control, value });
+      }
+    }
+    const routed = found.length ? null : routingMove(path, body);
+    return routed ? [routed] : found;
+  }
 
   function movesOf({ path = '', body }: JournalLine): Move[] {
     if (isObject(body)) {
-      if (path === '/api/faders' || path === '/api/racks') {
-        const found: Move[] = [];
-        for (const { control, read } of controls) {
-          const value = control.path === path ? read(body) : undefined;
-          if (value !== undefined) found.push({ ...control, value });
-        }
-        if (found.length) return found;
-      }
-      const routed = routingMove(path, body);
-      if (routed) return [routed];
+      const moves = consoleMoves(path, body);
+      if (moves.length) return moves;
       const parameter = path === '/api/params' ? parameters.get(String(body['path'])) : undefined;
       const value = body['value'];
       if (parameter && (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'string')) {
+        // A fader that is set as a parameter (a control surface, Ember+) is the same fader: it moves on its one track.
+        const command = commandOfParameter(parameter, value);
+        const moved = command && isObject(command.body) ? consoleMoves(command.path, command.body) : [];
+        if (moved.length) return moved;
         const address = parameterAddress(parameter);
         if (!first.has(trackKey(address))) first.set(trackKey(address), parameter.value as Value);
         const kind: ControlKind = parameter.kind === 'number' ? 'level' : parameter.kind === 'bool' ? 'switch' : 'choice';
@@ -138,20 +184,55 @@ export function takeOfJournal(answer: JournalAnswer, frameRate: number): TakeFil
 
   const opened = answer.opened ?? answer.events[0];
   const started = opened ? Number(opened.tai) - ATOMIC_OFFSET : null;
+  // A command from just before the journal opened stands at the start.
+  const timeOf = (tai: string): number => (started === null ? 0 : Math.max(0, Math.round((Number(tai) - ATOMIC_OFFSET - started) * 1000) / 1000));
+  const byTime = (one: { tai: string }, other: { tai: string }): number => Number(one.tai) - Number(other.tai);
   const tracks = new Map<string, Track>();
   let number = 0;
-  for (const line of answer.events) {
-    // A command from just before the journal opened stands at the start.
-    const time = started === null ? 0 : Math.max(0, Math.round((Number(line.tai) - ATOMIC_OFFSET - started) * 1000) / 1000);
-    for (const { address, kind, value, label, unit, minimum, maximum } of movesOf(line)) {
-      const key = trackKey(address);
-      let track = tracks.get(key);
-      if (!track) {
-        const preset = first.get(key) ?? null;
-        track = { key, address, kind, label: label ?? '', unit, minimum, maximum, events: [{ number: ++number, pass: 0, time: 0, value: preset, was: preset, from: 'keyframe' }] };
-        tracks.set(key, track);
-      }
-      track.events.push({ number: ++number, pass: 1, time, value, was: track.events.at(-1)!.value, from: line.from ?? 'tap' });
+
+  function trackOf({ address, kind, label, unit, minimum, maximum }: Omit<Move, 'value'>): Track {
+    const key = trackKey(address);
+    let track = tracks.get(key);
+    if (!track) {
+      const preset = first.get(key) ?? null;
+      track = { key, address, kind, label: label ?? '', unit, minimum, maximum, events: [{ number: ++number, pass: 0, time: 0, value: preset, was: preset, from: 'keyframe' }] };
+      tracks.set(key, track);
+    }
+    return track;
+  }
+
+  // Commands of two processes of the Tap can stand in the journal a little out of order.
+  for (const line of [...answer.events].sort(byTime)) {
+    const from = `${line.from ?? 'tap'}${line.cause ? ` (${line.cause})` : ''}`;
+    for (const move of movesOf(line)) {
+      const { events } = trackOf(move);
+      events.push({ number: ++number, pass: 1, time: timeOf(line.tai), value: move.value, was: events.at(-1)!.value, from });
+    }
+  }
+
+  /** Puts a control where a keyframe found it, unless a command around the reading of the keyframe tells it already. */
+  function correct(found: Omit<Move, 'value'>, value: Value, time: number, until: number): void {
+    const events = tracks.get(trackKey(found.address))?.events;
+    const place = events ? events.filter((event) => event.time <= time).length - 1 : -1;
+    const before = events?.[place] ? events[place]!.value : first.get(trackKey(found.address));
+    // A control that the start does not know may have stood there all the time.
+    if (before === undefined || same(before, value)) return;
+    if (events?.some((event) => event.pass > 0 && event.time > time - CARRY_OUT && event.time <= until)) return;
+    const track = trackOf(found);
+    const at = events ? place + 1 : track.events.length;
+    track.events.splice(at, 0, { number: ++number, pass: 1, time, value, was: before, from: 'keyframe' });
+    if (track.events[at + 1]) track.events[at + 1]!.was = value;
+  }
+
+  for (const keyframe of [...answer.keyframes ?? []].sort(byTime)) {
+    const { tai, 'read_until': until = tai, state: later } = keyframe;
+    if (!later) continue;
+    const { controls: found, routes } = controlsOf(later);
+    for (const one of [...found, ...routes]) correct(one, one.value, timeOf(tai), timeOf(until));
+    // A parameter can show a control that has a track of its own already, so only the ones that a command named count.
+    for (const parameter of parametersOf(later)) {
+      const track = tracks.get(trackKey(parameterAddress(parameter)));
+      if (track) correct(track, parameter.value as Value, timeOf(tai), timeOf(until));
     }
   }
   const name = answer.file?.split(/[/\\]/).pop()?.replace(/\.edl\.jsonl$/, '') ?? '';
@@ -161,18 +242,23 @@ export function takeOfJournal(answer: JournalAnswer, frameRate: number): TakeFil
   };
 }
 
-/** Reads the whole journal from the Tap, 500 events at a time. */
+/** Reads the whole journal from the Tap: 500 events at a time, then each later keyframe. */
 export async function readJournal(tap: string, ask: typeof fetch = fetch): Promise<JournalAnswer> {
-  const page = async (after: number): Promise<JournalAnswer> => {
-    const response = await ask(`${tap}/api/journal?after=${after}`, { cache: 'no-store', signal: AbortSignal.timeout(20000) });
+  const get = async <Answer>(query: string): Promise<Answer> => {
+    const response = await ask(`${tap}/api/journal?${query}`, { cache: 'no-store', signal: AbortSignal.timeout(20000) });
     if (!response.ok) throw new Error(`the Audio Tap answered ${response.status}`);
-    return await response.json() as JournalAnswer;
+    return await response.json() as Answer;
   };
-  const whole = await page(0);
+  const whole = await get<JournalAnswer>('after=0');
   let events = whole.events;
   while (events.length === 500) {
-    events = (await page((events.at(-1) as JournalLine & { 'n': number })['n'])).events;
+    events = (await get<JournalAnswer>(`after=${(events.at(-1) as JournalLine & { 'n': number })['n']}`)).events;
     whole.events = whole.events.concat(events);
+  }
+  const numbers = new Set((whole.keyframes ?? []).map((keyframe) => keyframe.number));
+  whole.keyframes = [];
+  for (const number of numbers) {
+    whole.keyframes.push(...(await get<{ keyframe?: KeyframeLine[] }>(`keyframe=${number}`)).keyframe ?? []);
   }
   return whole;
 }

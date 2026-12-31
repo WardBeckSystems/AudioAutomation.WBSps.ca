@@ -237,6 +237,7 @@ function mount(host: HTMLElement, context: Context): () => void {
       if (!answer.events.length) { say('NO TAP LOG', 'The Audio Tap has journalled no command since it started'); return; }
       show(takeOfJournal(answer, clock.frameRate), 0);
       kept = '';
+      if (answer.lost) say('TAP LOG INCOMPLETE', `${answer.lost} commands came too fast for the Audio Tap and are missing`);
       paintState();
       await paintTakes();
     } catch (error) { failed('NO TAP LOG', error); }

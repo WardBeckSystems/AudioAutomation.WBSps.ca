@@ -10,6 +10,7 @@
  * Also here, as plain functions: time code text, the eight time registers and local zero.
  */
 import type { Clock } from './model';
+import { every } from './ticker.ts';
 
 /** 29.97 frames a second, counted with drop frame. */
 export const DROP_FRAME_RATE = 29.97;
@@ -133,10 +134,7 @@ export interface ClockEnvironment {
 const browser: ClockEnvironment = {
   fetch: (address, options) => fetch(address, options),
   now: () => performance.now() / 1000,
-  every: (milliseconds, task) => {
-    const timer = setInterval(task, milliseconds);
-    return () => clearInterval(timer);
-  }
+  every
 };
 
 export function createClock(tap: string, environment: ClockEnvironment = browser): SprocketsClock {

@@ -205,7 +205,11 @@ Two modules side by side: **TAKES** (M5225) and **SNAPSHOTS** (M5226).
 
 **The Tap's journal** holds commands whether or not the editor was open. Moves of the console, rack modules, router,
 matrix and parameters play back like recorded ones. Intercom, recorder and other commands are listed as `JOURNAL.…`
-events with their text; they are never sent.
+events with their text; they are never sent. Moves made at a control surface, by LOGIC or over a control protocol are in it
+too; the event tells who made them, and which recall or undo caused them.
+
+At each new audio file, and each ten minutes, the Tap also notes where every control stands. Where that differs from the
+last command, the take gets an event from `keyframe`, so a locate is right even when something moved with no command.
 
 Saved versions live in the browser. Export the **EDL** to keep a take elsewhere.
 
@@ -232,8 +236,8 @@ The kind key steps through ALL, FADER, CUT, SEND, SEND CUT and SOFT (a sub-group
 mode keys then set that kind of control alone. A press on ALL takes the choices by kind away. TRIM turns READ, TOUCH,
 LATCH and WRITE into T.RD, T.TC, T.LT and T.WR. A mode that the kind does not have is dark.
 
-A strip says WRITE while any control that its key set is still in WRITE. A change of the fader in the editor lights the
-strip and changes no other control of the channel.
+A strip says WRITE while any control that its key set is still in WRITE. FADERS set to READ or WRITE in the editor lights
+the strip and changes no other control of the channel, in no editor window, also after the editor is loaded again.
 
 The keys set the controls of the channel that have a track in the take, each as soon as it has one. A channel with
 no such control yet keeps its WRITE past the end of a run, and its first control that gets a track is then written.

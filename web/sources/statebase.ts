@@ -206,8 +206,10 @@ export function statebaseSource(tap: string): Source {
       }
     }
     historyRevision = Math.max(historyRevision, history.rev, delta.rev);
-    // A value that the history does not name (a drag that went back to where it began) still shows here.
-    for (const parameter of delta.params) list(parameter);
+    // A value that the history does not name (a drag that went back to where it began) still shows here. One that moved
+    // again before the history was read is older than what the history gave: the next look reads it again.
+    const movedSince = new Set(history.changes.filter((logged) => logged.rev > delta.rev).map((logged) => logged.path));
+    for (const parameter of delta.params) if (!parameters.has(parameter.path) || !movedSince.has(parameter.path)) list(parameter);
     parameterRevision = delta.rev;
   }
 
