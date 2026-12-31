@@ -267,6 +267,32 @@ assert.deepEqual(trimPass(0.1, 'relative').layer, [[3, 3]], 'relative: the offse
   assert.deepEqual(points(store), kept);
 }
 
+// A ramp (a fade of a recall) plays as a ramp: the fader is sent along its way, not only to its end.
+{
+  const world = make();
+  const { store, clock, applied, player } = world;
+  store.load({
+    format: 'wbs-automation', version: 1, project: '', title: '', comment: '', started: null, frameRate: 30, passes: 1, markers: [], sets: {},
+    tracks: [{ key: fader, address: address('fader'), kind: 'level', label: 'HOST', minimum: -80, maximum: 10, events: [
+      { number: 1, pass: 0, time: 0, value: -10, was: -10, from: 'keyframe' },
+      { number: 2, pass: 1, time: 2, value: -40, was: -10, over: 6, from: 'tap/snapshot-fade (/api/snapshot)' }
+    ] }]
+  });
+  assert.deepEqual([1, 2, 5, 8, 9].map((time) => store.valueAt(fader, time)), [-10, -10, -25, -40, -40]);
+  player.setMode('all', 'every', 'read');
+  player.run();
+  clock.to(5);
+  await Promise.resolve();
+  const onTheWay = applied.filter(([control]) => control === 'fader').map(([, value]) => value);
+  assert.ok(onTheWay.length > 10 && onTheWay.every((value, place) => place === 0 || value < onTheWay[place - 1]), `the fader goes down step by step: ${onTheWay}`);
+  assert.equal(onTheWay.at(-1), -25);
+  clock.to(9);
+  await Promise.resolve();
+  assert.equal(applied.filter(([control]) => control === 'fader').at(-1)[1], -40);
+  player.halt();
+  console.log('player, ramp: pass');
+}
+
 console.log('player: passed');
 
 // A clock that knows the time of day gives the take its start, as soon as it knows it.

@@ -24,7 +24,7 @@ assert.equal(exportFile('edl', take).name, 'Show - Act 1 2.edl.jsonl');
 assert.match(toCsv(take), /,'=KICK,/);
 assert.match(toCsv(take), /00:00:01:15/);
 assert.equal(JSON.parse(toOtio(take)).tracks.markers[0].marked_range.start_time.value, 30);
-assert.match(toText(take), /000002 {2}00:00:01:15 {2}CH007 +FADER +-10 > -6\.5 dB {2}"=KICK"/);
+assert.match(toText(take), /000002 {2}00:00:01:15 {2}CH007 +FADER +-10 > -6\.5 dB OVER 0\.5 s {2}"=KICK"/);
 
 const midi = toMidi(take);
 assert.equal(new TextDecoder().decode(midi.slice(0, 4)), 'MThd');

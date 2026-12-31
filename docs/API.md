@@ -131,6 +131,18 @@ One JSON (JavaScript Object Notation) object on each line.
 | `marker` | `time`, `label`, `started` |
 | `trim` | `device`, `id`, `control`, `time`, `offset`, `pass` |
 
+`over` on an event of a level (a fader, a send, a parameter in decibels) is a ramp: the control goes from `was` to
+`value` in `over` seconds, starting at `time`, along a straight line. Playback sends it step by step. The fade of a
+snapshot recall is one such event for each fader.
+
+### Text EDL (`.edl.txt`)
+
+For a person to read, in the manner of a CMX 3600 list: a head (`TITLE:`, `PROJECT:`, `COMMENT:`, `FRAME RATE:`), an
+empty line, then one line for each event in time order: the event number (six digits), the time code, the id of the
+control, its name, `was > value` with the unit (and `OVER 2 s` for a ramp), and the label in quotes. A marker is
+`MARKER`, its time code and its text. It is not an AES31-3 ADL (Audio Decision List): that format is not built, because
+its syntax is in a standard that has to be bought.
+
 ### CSV (comma-separated values)
 
 `number, pass, seconds, timecode, device, id, control, label, was, value, unit, over, gesture, from`
