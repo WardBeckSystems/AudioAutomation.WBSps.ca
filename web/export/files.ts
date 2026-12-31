@@ -11,7 +11,8 @@
  */
 import { DROP_FRAME_RATE, NON_DROP_FRAME_RATE, formatTimeCode } from '../clock.ts';
 import { trackKey } from '../model.ts';
-import type { AutomationEvent, ControlKind, Device, TakeFile, Track, Value } from '../model';
+import type { AutomationEvent, ControlKind, Device, Marker, TakeFile, Track, Value } from '../model';
+import { readUuid } from '../review-notes.ts';
 import { foldedTake, startOfPass, timeFromStart } from '../take.ts';
 import { faderPosition, midiEventOf, NOTE_PORT, OTHER_PORT } from './midi-map.ts';
 
@@ -77,7 +78,7 @@ function rows(take: TakeFile): Row[] {
 export function toDecisionList(take: TakeFile): string {
   const lines: object[] = [{
     type: 'header', format: take.format, version: take.version, project: take.project, title: take.title,
-    comment: take.comment, started: take.started, passStarts: take.passStarts, frameRate: take.frameRate, passes: take.passes, sets: take.sets,
+    comment: take.comment, started: take.started, passStarts: take.passStarts, frameRate: take.frameRate, passes: take.passes, sets: take.sets, recording: take.recording,
     tracks: take.tracks.map(({ address, kind, label, unit, minimum, maximum, momentary }) =>
       ({ device: address.device, id: address.id, control: address.control, kind, label, unit, minimum, maximum, momentary }))
   }, {
@@ -95,7 +96,7 @@ export function toDecisionList(take: TakeFile): string {
       value: event.value, was: event.was, unit: track.unit, over: event.over, gesture: event.gesture, from: event.from
     });
   }
-  for (const marker of take.markers) lines.push({ type: 'marker', time: marker.time, label: marker.label, started: marker.started });
+  for (const marker of take.markers) lines.push({ type: 'marker', time: marker.time, label: marker.label, started: marker.started, over: marker.over, note: marker.note });
   for (const track of take.tracks) {
     const { device, id, control } = track.address;
     for (const point of track.trim ?? []) lines.push({ type: 'trim', device, id, control, time: point.time, offset: point.offset, pass: point.pass });
@@ -104,6 +105,17 @@ export function toDecisionList(take: TakeFile): string {
 }
 
 type Fields = Record<string, unknown>;
+
+type Check<Result> = (value: unknown, what: string) => Result;
+
+/** Reads a marker line; what it does not say stays away. */
+function markerOf(found: Fields, text: Check<string>, amount: Check<number>): Marker {
+  const marker: Marker = { time: amount(found.time, 'time'), label: text(found.label, 'label') };
+  if (found.started !== undefined) marker.started = amount(found.started, 'started');
+  if (found.over !== undefined) marker.over = amount(found.over, 'over');
+  if (found.note !== undefined) marker.note = text(found.note, 'note');
+  return marker;
+}
 
 /** Reads an EDL file. Throws an Error that names the line when anything is not as it must be. */
 export function fromDecisionList(source: string): TakeFile {
@@ -156,6 +168,10 @@ export function fromDecisionList(source: string): TakeFile {
         take.passStarts = Object.fromEntries(Object.entries(fields(found.passStarts, 'passStarts'))
           .map(([pass, start]) => [count(Number(pass), 'a pass of passStarts'), amount(start, 'passStarts')]));
       }
+      if (found.recording !== undefined) {
+        const { uuid, start } = fields(found.recording, 'recording');
+        take.recording = { uuid: readUuid(text(uuid, 'the uuid of recording')) ?? fail('the recording has no UUID'), start: amount(start, 'the start of recording') };
+      }
       for (const entry of list(found.tracks, 'tracks')) {
         const each = fields(entry, 'a track');
         const key = keyOf(each);
@@ -182,7 +198,7 @@ export function fromDecisionList(source: string): TakeFile {
       if (found.gesture !== undefined) event.gesture = count(found.gesture, 'gesture');
       track.events.push(event);
     } else if (found.type === 'marker') {
-      take.markers.push({ time: amount(found.time, 'time'), label: text(found.label, 'label'), ...(found.started === undefined ? {} : { started: amount(found.started, 'started') }) });
+      take.markers.push(markerOf(found, text, amount));
     } else if (found.type === 'trim') {
       const track = tracks.get(keyOf(found)) ?? fail('a trim point of a track the header does not name');
       (track.trim ??= []).push({ time: amount(found.time, 'time'), offset: amount(found.offset, 'offset'), pass: count(found.pass, 'pass') });
@@ -224,14 +240,14 @@ export function toOtio(take: TakeFile): string {
   const rational = (seconds: number) => ({ OTIO_SCHEMA: 'RationalTime.1', rate, value: Math.round(seconds * rate) });
   const range = (start: number, duration: number) =>
     ({ OTIO_SCHEMA: 'TimeRange.1', start_time: rational(start), duration: rational(duration) });
-  const end = Math.max(1, ...rows(take).map(({ event }) => event.time + (event.over ?? 0)), ...take.markers.map((marker) => marker.time + 1 / rate));
+  const end = Math.max(1, ...rows(take).map(({ event }) => event.time + (event.over ?? 0)), ...take.markers.map((marker) => marker.time + (marker.over ?? 0) + 1 / rate));
   return JSON.stringify({
     OTIO_SCHEMA: 'Timeline.1', name: fileBase(take), global_start_time: rational(take.started === null ? 0 : take.started % 86400),
     metadata: { wbs: { project: take.project, title: take.title, comment: take.comment } },
     tracks: {
       OTIO_SCHEMA: 'Stack.1', name: 'tracks',
       markers: take.markers.map((marker) => ({
-        OTIO_SCHEMA: 'Marker.2', name: marker.label, color: 'RED', marked_range: range(marker.time, 0), metadata: {}
+        OTIO_SCHEMA: 'Marker.2', name: marker.label, color: 'RED', marked_range: range(marker.time, marker.over ?? 0), metadata: {}
       })),
       children: [{
         OTIO_SCHEMA: 'Track.1', name: 'automation', kind: 'Audio',
@@ -400,7 +416,7 @@ export function toText(given: TakeFile): string {
     ].join('  ').trimEnd()
   }));
   for (const marker of take.markers) {
-    body.push({ time: marker.time, line: `MARKER  ${timeCode(marker.time, take.frameRate, marker.started ?? take.started)}  ${plain(marker.label)}` });
+    body.push({ time: marker.time, line: `MARKER  ${timeCode(marker.time, take.frameRate, marker.started ?? take.started)}  ${plain(marker.label)}${marker.over ? `  (${marker.over.toFixed(3)} s)` : ''}` });
   }
   body.sort((first, second) => first.time - second.time);
   return [...lines, ...body.map((entry) => entry.line)].join('\n') + '\n';
