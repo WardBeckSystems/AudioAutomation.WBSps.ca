@@ -10,6 +10,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -18,6 +19,14 @@ import { extname, join, normalize } from 'node:path';
 const [build, shots] = process.argv.slice(2);
 assert.ok(build, 'give the build folder');
 const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+/** Waits until the condition holds. The limit only ends a run that would never get there; `state` then says how far it came. */
+const until = async (condition, state) => {
+  const limit = Date.now() + 30000;
+  while (!await condition()) {
+    if (Date.now() > limit) assert.fail(`waited 30 seconds: ${await state()}`);
+    await sleep(50);
+  }
+};
 
 /* ── the fake Tap ── */
 const auxiliary = () => ({ level_db: -20, pre: false, on: false });
@@ -43,9 +52,12 @@ let sequence = 1000;
 const recallScene = (number, fade = 0) => { scenes.recall = { 'sequence': ++sequence, number, 'fade_seconds': fade }; };
 /** Every POST the page made, in order. */
 let posts = [];
+/** How often the page asked for each path since it was loaded. */
+let asked = new Map();
 
 function answer(method, path, body, since, query) {
   if (method === 'POST' && !path.startsWith('/api/microcom')) posts.push({ path, body });
+  if (method === 'GET') asked.set(path, (asked.get(path) ?? 0) + 1);
   if (path === '/api/snapshot') {
     const sceneName = (number) => scenes.snapshots.find((scene) => scene.number === number)?.name;
     if (body?.action === 'store') scenes.snapshots.push({ number: body.number, name: body.name ?? `SNAPSHOT ${body.number}`, 'saved_at': Date.now() });
@@ -89,7 +101,9 @@ function answer(method, path, body, since, query) {
   if (path === '/api/statebase') return { rev: 1, values: {} };
   if (path === '/api/params') {
     if (body) setParameter(body.value, 'automation');
-    return { rev: revision, params: [parameter] };
+    // As the Tap does: only what changed after the revision that the page names. An unchanged value sent again would be
+    // older than a write that lands before the page asks for the history, and the page would record it as a move.
+    return { rev: revision, params: since < revision ? [parameter] : [] };
   }
   if (path === '/api/params/history') return { rev: revision, changes: history.filter((change) => change.rev > since) };
   if (path === '/api/sprockets') return { lock: false, state: 'stop' };
@@ -165,6 +179,8 @@ const chrome = spawn('google-chrome', ['--headless=new', '--mute-audio', '--disa
   '--host-resolver-rules=MAP *:8467 ~NOTFOUND', `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank'], { stdio: 'ignore' });
 const errors = [];
 const forbidden = [];
+/** The name of each download that Chrome has written to its end. */
+const downloaded = [];
 try {
   let debugPort;
   for (let attempt = 0; attempt < 100 && !debugPort; attempt++) {
@@ -175,6 +191,7 @@ try {
   const socket = new WebSocket(page.webSocketDebuggerUrl);
   let number = 0;
   const waiting = new Map();
+  const downloadNames = new Map();
   const send = (method, parameters = {}) => new Promise((resolve, reject) => {
     waiting.set(++number, { resolve, reject });
     socket.send(JSON.stringify({ id: number, method, params: parameters }));
@@ -190,6 +207,8 @@ try {
     if (method === 'Runtime.consoleAPICalled' && ['error', 'warning', 'assert'].includes(event.type)) errors.push(event.args.map((part) => part.value ?? part.description).join(' '));
     if (method === 'Log.entryAdded' && event.entry.level === 'error') errors.push(`${event.entry.text} ${event.entry.url ?? ''}`);
     if ((method === 'Network.requestWillBeSent' && /:8467\b/.test(event.request.url)) || (method === 'Network.webSocketCreated' && /:8467\b/.test(event.url))) forbidden.push(event.request?.url ?? event.url);
+    if (method === 'Browser.downloadWillBegin') downloadNames.set(event.guid, event.suggestedFilename);
+    if (method === 'Browser.downloadProgress' && event.state === 'completed') downloaded.push(downloadNames.get(event.guid));
     if (method === 'Page.javascriptDialogOpening') void send('Page.handleJavaScriptDialog', { accept: true });
   };
   await new Promise((resolve) => { socket.onopen = resolve; });
@@ -206,7 +225,15 @@ try {
     if (exceptionDetails) throw new Error(exceptionDetails.exception.description);
     return result.value;
   };
-  const open = async (query = '') => { await send('Page.navigate', { url: `${origin}/automation.html${query}` }); await sleep(2500); };
+  /** Loads the page and waits until each source has asked twice: by then it holds its first answer, and a move shows. */
+  const load = async (method, parameters) => {
+    asked = new Map();
+    await send(method, parameters);
+    const sources = ['/api/faders', '/api/matrix', '/api/router', '/api/coms', '/api/params/history', '/api/snapshot'];
+    await until(() => sources.every((path) => asked.get(path) >= 2), () => `the page asked for ${JSON.stringify([...asked])}`);
+    await sleep(500);
+  };
+  const open = (query = '') => load('Page.navigate', { url: `${origin}/automation.html${query}` });
   const mouse = (type, across, down, buttons = 0) => send('Input.dispatchMouseEvent', { type, 'x': across, 'y': down, button: type === 'mouseMoved' && !buttons ? 'none' : 'left', buttons, clickCount: 1 });
   const centre = async (expression) => {
     const place = await evaluate(`(() => { const found = ${expression}; if (!found) return null; found.scrollIntoView({ block: 'nearest' });
@@ -363,16 +390,18 @@ try {
   await sleep(600);
   const unrecorded = await lines();
   await typeInto('.au-snapshots input[data-field="snapshot"]', 'INTRO');
+  // Each event is awaited before the next one is made: two between two looks of the page would be one.
+  const recorded = (count) => until(async () => await lines() >= unrecorded + count, async () => `${await lines()} lines, ${unrecorded + count} expected`);
   await press('.au-snapshots', 'STORE');
-  await sleep(900);
+  await recorded(2);
   await press('.au-snapshots', 'RECALL');
-  await sleep(900);
+  await recorded(4);
   await press('.au-snapshots', 'CUE');
-  await sleep(700);
+  await until(() => evaluate(`!${keyIn('.au-snapshots', 'GO')}.disabled`), () => 'GO is still disabled');
   await press('.au-snapshots', 'GO');
-  await sleep(900);
+  await recorded(5);
   recallScene(1);
-  await sleep(1200);
+  await recorded(6);
   await press('.au-transport', 'STOP');
   await sleep(600);
   assert.deepEqual(posted('/api/snapshot', () => true).map((post) => post.body.action), ['store', 'recall', 'cues', 'go']);
@@ -397,8 +426,7 @@ try {
   await press('.au-takes', 'SAVE');
   await sleep(600);
   assert.equal(await text('.au-state'), 'VERSION 1');
-  await send('Page.reload');
-  await sleep(3000);
+  await load('Page.reload');
   await press('.au-takes', 'NEW');
   await sleep(700);
   // The take read back from the journal is not known to be saved, so NEW asks.
@@ -414,7 +442,7 @@ try {
   await press('.au-takes', 'NEW');
   await sleep(700);
   const downloads = mkdtempSync(join(tmpdir(), 'automation-downloads-'));
-  await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
+  await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads, eventsEnabled: true });
   await press('.au-transport', 'RECORD');
   await sleep(1500);
   assert.equal(listeners.size, 1, 'RECORD did not start note finding');
@@ -440,7 +468,8 @@ try {
   await sleep(700);
   await press('.au-takes', 'MIDI');
   await press('.au-takes', 'EDL');
-  await sleep(900);
+  // Chrome writes a file under another name first, for as long as a busy computer needs.
+  await until(() => downloaded.length >= 2, () => `downloads completed: ${downloaded.join(', ') || 'none'}`);
   assert.deepEqual(readdirSync(downloads).map((name) => name.slice(name.indexOf('.'))).sort(), ['.edl.jsonl', '.mid']);
   proved('.mid and .edl.jsonl download');
   if (shots) {
@@ -507,9 +536,11 @@ try {
   if (errors.length) console.log('page errors:', errors.slice(0, 8));
   throw error;
 } finally {
+  // Chrome writes to its profile until it has ended, and its helper processes a moment longer.
+  const ended = chrome.exitCode !== null || chrome.signalCode !== null ? undefined : once(chrome, 'exit');
   chrome.kill();
   server.close();
   server.closeAllConnections();
-  await sleep(500);
-  rmSync(profile, { recursive: true, force: true });
+  await ended;
+  rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
