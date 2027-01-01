@@ -5,6 +5,7 @@ import './automation.css';
 import { followLook } from './look';
 import { dotScreens } from './dots';
 import { tapBase } from '../../src/core/tap-base';
+import { startScreenDark } from '../../src/core/screen-dark';
 import type { Context, Panel, Source } from './model';
 import { createStore } from './store';
 import { linkStrips, STRIP_ENTRIES } from './strips';
@@ -71,6 +72,8 @@ every(250, linkStrips(store, player, acrossWindows(localStorage, STRIP_ENTRIES, 
 followRecording(player);
 /* The notes of others, and those of this page that wait for the Tap. */
 every(REFRESH_MILLISECONDS, () => { if (!document.hidden) void context.review?.refresh(); });
+/* DARK for all windows (XTM issue 448): this editor goes dark and is lit with the console windows; the automation plays on. */
+startScreenDark();
 /* A console window says when a pointer is down on one of its faders or knobs (XTM src/core/hand-on-control.ts). */
 window.addEventListener('online', () => void context.review?.refresh());
 window.addEventListener('storage', (event) => {
