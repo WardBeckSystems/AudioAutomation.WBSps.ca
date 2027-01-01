@@ -12,7 +12,7 @@
  * (Ward-Beck XTM console).
  */
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -103,7 +103,13 @@ export async function startChrome(origin) {
   const profile = mkdtempSync(join(tmpdir(), 'automation-real-tap-chrome-'));
   const chrome = spawn('google-chrome', ['--headless=new', '--mute-audio', '--disable-gpu', '--no-first-run', '--deny-permission-prompts',
     '--disable-component-update', '--disable-background-networking', '--disable-sync', '--host-resolver-rules=MAP *:8467 ~NOTFOUND', `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank'], { stdio: 'ignore' });
-  const stop = () => { chrome.kill('SIGKILL'); rmSync(profile, { recursive: true, force: true }); };
+  // The other processes of Chrome still write in the profile for a moment after the first one is killed: the folder is
+  // removed when they are gone, or it would be left half full.
+  const stop = () => {
+    chrome.kill('SIGKILL');
+    spawnSync('sleep', ['0.5']);
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  };
   try {
     const debugPort = await until(() => { try { return readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch { return ''; } }, 60, 'Chrome starts');
     const page = (await (await fetch(`http://127.0.0.1:${debugPort}/json`)).json()).find((target) => target.type === 'page');
