@@ -163,7 +163,7 @@ There are five columns: FADERS, CUTS, SENDS, SEND CUTS and SOFT SW. Each column 
 | What you see or hear | Why | What to do |
 |---|---|---|
 | A control does not play back. | It is SAFE, or its mode is OFF or WRITE. | Pick the track, put SAFE out and push READ or TOUCH. |
-| A mode key is lit by half. | The selected tracks have different modes. | Push the mode that all of them must have. |
+| A mode key is lit with its upper left corner cut away. | The key is partly on: the selected tracks have different modes. | Push the mode that all of them must have. |
 | The talk keys do not play back. | TALK ARM is out. | Push TALK ARM, and make sure that nobody can go on air by accident. |
 | SAFE does nothing. | No track is selected. | Pick the tracks in the TIMELINE first. |
 
