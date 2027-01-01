@@ -12,6 +12,7 @@ import { acrossWindows, windowChannel, windowsApart } from './across-windows';
 import { linkWindows } from './link';
 import { createClock } from './clock';
 import { createPlayer } from './player';
+import { createReviewNotes, REFRESH_MILLISECONDS } from './review-notes';
 import { every } from './ticker';
 import { consoleSource } from './sources/console';
 import { routingSource } from './sources/routing';
@@ -40,6 +41,7 @@ link.join(player);
 const listeners = new Set<() => void>();
 const context: Context = {
   store, clock, player, sources, tap,
+  review: createReviewNotes({ tap, storage: localStorage }),
   selection: { keys: new Set(), from: 0, to: 0 },
   select: () => listeners.forEach((listener) => listener()),
   onSelect: (listener) => { listeners.add(listener); return () => listeners.delete(listener); }
@@ -67,7 +69,10 @@ startSources();
 /* A window of its own has a storage of its own until the user chooses ALLOW MEMORY: the strip link then goes on a channel between the windows. */
 every(250, linkStrips(store, player, acrossWindows(localStorage, STRIP_ENTRIES, windowChannel(), windowsApart)));
 followRecording(player);
+/* The notes of others, and those of this page that wait for the Tap. */
+every(REFRESH_MILLISECONDS, () => { if (!document.hidden) void context.review?.refresh(); });
 /* A console window says when a pointer is down on one of its faders or knobs (XTM src/core/hand-on-control.ts). */
+window.addEventListener('online', () => void context.review?.refresh());
 window.addEventListener('storage', (event) => {
   if (event.key !== 'xtm.automation.hand.v1' || event.newValue === null) return;
   player.hand(event.newValue.startsWith('down'));

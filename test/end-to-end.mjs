@@ -5,7 +5,8 @@
  *   node test/end-to-end.mjs <build folder holding automation.html> [folder for screenshots]
  *
  * The real Tap (port 8467) may be running live audio, so the page can never reach it: the fake's address is put in the
- * page's storage before any script, fetch and WebSocket refuse that port, Chrome blocks it, and any try fails the test.
+ * page's storage before any script, fetch and WebSocket refuse that port, Chrome blocks it on every host name (proved
+ * before the page is opened), and any try fails the test.
  */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -14,7 +15,9 @@ import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
+import { hostname, networkInterfaces } from 'node:os';
 import { extname, join, normalize } from 'node:path';
+import { standInTap } from './stand-in-notes.mjs';
 
 const [build, shots] = process.argv.slice(2);
 assert.ok(build, 'give the build folder');
@@ -50,6 +53,8 @@ const setParameter = (value, who) => { history.push({ rev: ++revision, path: par
 const scenes = { snapshots: [], cues: [], cue: 0, recall: null };
 let sequence = 1000;
 const recallScene = (number, fade = 0) => { scenes.recall = { 'sequence': ++sequence, number, 'fade_seconds': fade }; };
+/** The review notes of the fake. */
+const notesTap = standInTap();
 /** Every POST the page made, in order. */
 let posts = [];
 /** How often the page asked for each path since it was loaded. */
@@ -129,6 +134,13 @@ const server = createServer((request, response) => {
   let text = '';
   request.on('data', (part) => { text += part; });
   request.on('end', () => {
+    if (path.startsWith('/api/catalogue')) {
+      if (!notesTap.there) { request.socket.destroy(); return; }
+      const [status, reply] = notesTap.answer(request.method, path, query, text ? JSON.parse(text) : undefined);
+      response.writeHead(status, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify(reply));
+      return;
+    }
     if (path.startsWith('/api/')) {
       const reply = answer(request.method, path, text ? JSON.parse(text) : undefined, Number(query.get('since') ?? 0), query);
       response.writeHead(reply === undefined ? 404 : 200, { 'Content-Type': 'application/json' });
@@ -179,6 +191,8 @@ const chrome = spawn('google-chrome', ['--headless=new', '--mute-audio', '--disa
   '--host-resolver-rules=MAP *:8467 ~NOTFOUND', `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank'], { stdio: 'ignore' });
 const errors = [];
 const forbidden = [];
+/** Why each request that failed did so. */
+const failures = [];
 /** The name of each download that Chrome has written to its end. */
 const downloaded = [];
 try {
@@ -207,12 +221,26 @@ try {
     if (method === 'Runtime.consoleAPICalled' && ['error', 'warning', 'assert'].includes(event.type)) errors.push(event.args.map((part) => part.value ?? part.description).join(' '));
     if (method === 'Log.entryAdded' && event.entry.level === 'error') errors.push(`${event.entry.text} ${event.entry.url ?? ''}`);
     if ((method === 'Network.requestWillBeSent' && /:8467\b/.test(event.request.url)) || (method === 'Network.webSocketCreated' && /:8467\b/.test(event.url))) forbidden.push(event.request?.url ?? event.url);
+    if (method === 'Network.loadingFailed') failures.push(event.errorText);
     if (method === 'Browser.downloadWillBegin') downloadNames.set(event.guid, event.suggestedFilename);
     if (method === 'Browser.downloadProgress' && event.state === 'completed') downloaded.push(downloadNames.get(event.guid));
     if (method === 'Page.javascriptDialogOpening') void send('Page.handleJavaScriptDialog', { accept: true });
   };
   await new Promise((resolve) => { socket.onopen = resolve; });
   for (const domain of ['Runtime', 'Network', 'Page', 'Log']) await send(`${domain}.enable`);
+  /* The proof that Chrome cannot reach the real Tap, by any name of this computer, before anything of the page runs. */
+  const hosts = ['127.0.0.1', 'localhost', '[::1]', hostname(), ...Object.values(networkInterfaces()).flat().filter((each) => each.family === 'IPv4').map((each) => each.address)];
+  const attempts = await send('Runtime.evaluate', {
+    awaitPromise: true, returnByValue: true,
+    expression: `Promise.all(${JSON.stringify(hosts)}.map((host) => fetch('http://' + host + ':8467/api/sprockets', { mode: 'no-cors' }).then(() => 'reached', () => 'refused')))`
+  });
+  assert.deepEqual(attempts.result.value, hosts.map(() => 'refused'), 'port 8467 can be reached');
+  await until(() => failures.length >= hosts.length, () => failures.join());
+  assert.ok(failures.every((reason) => reason === 'net::ERR_NAME_NOT_RESOLVED'), failures.join());
+  console.log(`ok  port 8467 cannot be reached by ${hosts.length} names (${failures[0]})`);
+  await sleep(200);
+  errors.length = 0;
+  forbidden.length = 0;
   await send('Network.setBlockedURLs', { urls: ['*:8467*'] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     localStorage.setItem('xtm.tap', ${JSON.stringify(origin)});
@@ -493,6 +521,121 @@ try {
   assert.ok(posted('/api/faders', (body) => body.ch === 1 && body.level_db === -5).length, 'the second keyframe was not played');
   assert.equal(posted('/api/coms', () => true).length, 0, 'a command of the journal was sent');
   proved('TAP LOG loads the journal of the Tap, plays its moves and sends no other command of it');
+  /* ── the review notes ── */
+  const recording = '019b7212-0000-7000-8000-0000000000f1';
+  const hostile = '<img src="x" onerror="window.broken = 1"> too loud';
+  notesTap.others = [{ asset: '019b7212-0000-7000-8000-0000000000f2', steps: 1, revision: 1, note: { identifier: 'source', text: hostile, state: 'open' },
+    places: [{ sample: 96000, 'sample_rate': 48000, certainty: 'nearest' }], reason: null }];
+  const keyboard = async (name, code = 0) => {
+    const parameters = { key: name, windowsVirtualKeyCode: code, ...(name.length === 1 ? { text: name } : {}) };
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', ...parameters });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: name, windowsVirtualKeyCode: code });
+    await sleep(150);
+  };
+  /** Types on the dot keyboard of the console, which a press or a key has opened, and keeps the text with Enter. */
+  const typeOnKeyboard = async (title, text) => {
+    await until(() => evaluate(`document.querySelector('.dm-kbd-title')?.textContent === 'NAME · ${title}'`), () => evaluate(`document.querySelector('.dm-kbd-title')?.textContent ?? 'no dot keyboard'`));
+    await click(`document.querySelector('.dm-kbd [data-k="CLEAR"]')`);
+    for (const character of text) {
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', key: character, text: character });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', key: character });
+    }
+    await keyboard('Enter', 13);
+    await until(() => evaluate(`!document.querySelector('.dm-kbd')`), () => 'the dot keyboard stayed open');
+  };
+  const typeOnScreen = async (name, title, text) => {
+    await click(`document.querySelector('.au-review-${name}')`);
+    await typeOnKeyboard(title, text);
+    await sleep(200);
+  };
+  const noteLines = () => evaluate(`[...document.querySelectorAll('.au-review-note')].map((line) => line.textContent)`);
+  const noteState = () => evaluate(`document.querySelector('.au-review-state').title`);
+  const sent = (action) => notesTap.posts.filter((post) => post.action === action);
+  await press('.au-timeline', 'REVIEW');
+  assert.equal(await evaluate(`document.querySelectorAll('.au-review input, .au-review textarea').length`), 0, 'the strip has a native text field');
+  await typeOnScreen('recording', 'RECORDING UUID', 'not a uuid');
+  assert.deepEqual(await evaluate(`[document.querySelector('.au-review-recording').getAttribute('aria-invalid'), document.querySelector('.au-review-recording').dataset.shown]`), ['true', 'NOT A UUID']);
+  await typeOnScreen('recording', 'RECORDING UUID', recording);
+  assert.equal(await evaluate(`document.querySelector('.au-review-recording').getAttribute('aria-invalid')`), 'false');
+  await until(async () => (await noteLines()).length === 1, noteState);
+  await typeOnScreen('start', 'START OF THE RECORDING', '00:00:10:00');
+  const [foreign] = await noteLines();
+  assert.ok(foreign.startsWith('00:00:12:00') && foreign.includes(hostile) && foreign.includes('NEAREST SAMPLE, FROM THE SOURCE'), foreign);
+  assert.deepEqual(await evaluate(`[document.querySelectorAll('.au-timeline img').length, window.broken ?? null]`), [0, null]);
+  proved('REVIEW: a note of the source stands at its time, says that the place is the nearest, and its text is text');
+
+  await typeInto('.au-locate-field', '00:00:13:00');
+  await keyboard('n', 78);
+  await typeOnKeyboard('NOTE', 'Door slam');
+  await until(() => notesTap.notes.size === 1, noteState);
+  assert.deepEqual(sent('add')[0].note.position, { sample: 144000, 'sample_rate': 48000 });
+  await until(async () => !(await noteLines()).some((line) => line.includes('WAITS')), noteState);
+  assert.ok(await evaluate(`document.activeElement.classList.contains('au-review-list')`), 'the list has not the focus after the keyboard');
+  await keyboard('a', 65);
+  await typeOnKeyboard('ANSWER', 'Cut it');
+  await until(() => sent('answer').length === 1, noteState);
+  await keyboard('d', 68);
+  await until(() => [...notesTap.notes.values()][0].note.state === 'done', noteState);
+  assert.ok(await evaluate(`!!${keyIn('.au-timeline', 'REOPEN')}`));
+  proved('N writes a note on its sample, A answers it and D closes it, by the keyboard alone');
+
+  // The range is in the first seconds of the take: the recording starts there for this step.
+  await typeOnScreen('start', 'START OF THE RECORDING', '00:00:00:00');
+  await press('.au-timeline', 'HOME');
+  const [rulerLeft, rulerTop] = await evaluate(`(() => { const box = document.querySelector('.au-timeline-ruler').getBoundingClientRect(); return [box.x, box.y]; })()`);
+  for (const [type, across, buttons] of [['mousePressed', 40, 1], ['mouseMoved', 120, 1], ['mouseReleased', 120, 0]]) {
+    await send('Input.dispatchMouseEvent', { type, 'x': rulerLeft + across, 'y': rulerTop + 10, button: 'left', buttons, clickCount: 1, modifiers: 8 });
+  }
+  await press('.au-timeline', 'ADD RANGE');
+  await typeOnKeyboard('NOTE', 'Whole phrase');
+  await until(() => sent('add').length === 2, noteState);
+  const ranged = sent('add')[1].note;
+  assert.ok(ranged.text === 'Whole phrase' && ranged.position.duration_samples > 0, JSON.stringify(ranged));
+  await typeOnScreen('start', 'START OF THE RECORDING', '00:00:10:00');
+  await typeInto('.au-locate-field', '00:00:13:00');
+  proved(`ADD RANGE puts a note on the selected time (${ranged.position.duration_samples} samples)`);
+
+  const notesBefore = notesTap.notes.size;
+  notesTap.there = false;
+  await typeOnScreen('text', 'NOTE', 'Written while the Tap was away');
+  await until(async () => (await noteState()).startsWith('NO TAP, 1 WAITING'), noteState);
+  await load('Page.reload');
+  await press('.au-timeline', 'REVIEW');
+  await until(async () => (await noteLines()).some((line) => line.includes('while the Tap was away') && line.includes('WAITS FOR THE TAP')), noteState);
+  notesTap.there = true;
+  await until(() => notesTap.notes.size === notesBefore + 1, noteState);
+  await until(async () => !(await noteState()).includes('WAITING'), noteState);
+  await sleep(300);
+  assert.equal([...notesTap.notes.values()].filter((kept) => kept.note.text === 'Written while the Tap was away').length, 1);
+  proved('NO TAP is said; the note stays over a reload and is sent once when the Tap is back');
+
+  const contested = [...notesTap.notes.values()].at(-1);
+  contested.note.answers = [{ identifier: 'other', text: 'I am on it' }];
+  contested.revision = ++notesTap.revision;
+  await click(`[...document.querySelectorAll('.au-review-note')].find((line) => line.textContent.includes('while the Tap was away'))`);
+  await press('.au-timeline', 'DONE');
+  await until(async () => (await noteState()).includes('SOMEBODY ELSE CHANGED IT'), noteState);
+  assert.equal(contested.note.state, 'open');
+  await until(async () => (await noteLines()).some((line) => line.includes('I am on it')), noteState);
+  proved('a note that somebody else answered meanwhile is not closed over the answer');
+
+  const noteFiles = mkdtempSync(join(tmpdir(), 'automation-downloads-'));
+  await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: noteFiles, eventsEnabled: true });
+  const files = downloaded.length;
+  await press('.au-takes', 'EDL');
+  await until(() => downloaded.length > files, () => 'no file');
+  const exported = readFileSync(join(noteFiles, readdirSync(noteFiles)[0]), 'utf8').split('\n').filter((line) => line.includes('"marker"')).map((line) => JSON.parse(line));
+  rmSync(noteFiles, { recursive: true, force: true });
+  assert.ok(exported.some((marker) => marker.label === `NOTE OPEN: ${hostile}` && Math.abs(marker.time - 12) < 0.05), JSON.stringify(exported));
+  assert.ok(!exported.some((marker) => marker.label.includes('Door slam')), 'a note that is done is in the file');
+  proved('the EDL file has the notes as markers');
+  if (shots) {
+    mkdirSync(shots, { recursive: true });
+    writeFileSync(join(shots, 'review-notes.png'), Buffer.from((await send('Page.captureScreenshot')).data, 'base64'));
+  }
+  // The requests that the fake left without an answer.
+  for (let place = errors.length - 1; place >= 0; place -= 1) if (/\/api\/catalogue\/notes/.test(errors[place])) errors.splice(place, 1);
+
   await press('.au-transport', 'FULL SCREEN');
   await sleep(500);
   assert.equal(await evaluate('!!document.fullscreenElement'), true);
