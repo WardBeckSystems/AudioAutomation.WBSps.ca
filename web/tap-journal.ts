@@ -18,6 +18,9 @@
  * The later keyframes (one for each audio file, and each ten minutes) put right what no command told: where a control
  * stands elsewhere than its last command left it, the track gets an event from `keyframe`. So the state at any time comes
  * from the nearest keyframe at or before it and the commands after that. An older journal has only the first one.
+ *
+ * A press of the A / B key of an equaliser (`{id, use}`) names no setting. pair-lines.ts follows both settings through the
+ * journal and adds the settings that changed, so the tracks of the module's controls stay true (XTM issue 445).
  */
 import { trackKey } from './model.ts';
 import type { Address, AutomationEvent, ControlKind, TakeFile, Track, Value } from './model';
@@ -27,6 +30,7 @@ import { JOIN, readMatrix, readRouter, RETURN_ID } from './sources/routing.ts';
 import type { MatrixReply, RouterReply } from './sources/routing';
 import { parameterAddress } from './sources/statebase.ts';
 import type { Parameter } from './sources/statebase';
+import { withPairSettings } from './pair-lines.ts';
 
 export interface JournalLine {
   tai: string; path?: string; body?: unknown; from?: string;
@@ -269,8 +273,9 @@ export function takeOfJournal(answer: JournalAnswer, frameRate: number): TakeFil
     return track;
   }
 
-  // Commands of two processes of the Tap can stand in the journal a little out of order.
-  for (const line of [...answer.events].sort(byTime)) {
+  // Commands of two processes of the Tap can stand in the journal a little out of order. A press of the A / B key of
+  // an equaliser gets a line with the settings that changed with it (pair-lines.ts).
+  for (const line of withPairSettings(answer.events, state).sort(byTime)) {
     const from = `${line.from ?? 'tap'}${line.cause ? ` (${line.cause})` : ''}`;
     const over = rampSeconds(line);
     for (const move of movesOf(line)) {
