@@ -248,9 +248,10 @@ export const modesPanel: Panel = {
     const lamps = element('div', 'au-lamps');
     host.append(target, setRow, columns, setAll, options, writingLegend, lamps);
 
+    // mixed: the channels of the column are in more than one mode. The shared look of "partly on" of the XTM (Ward-Beck XTM console) draws it
+    // from aria-pressed="mixed" (XTM #409)
     const pressed = (button: HTMLButtonElement, state: 'true' | 'false' | 'mixed'): void => {
       button.setAttribute('aria-pressed', state);
-      button.classList.toggle('au-mode-mixed', state === 'mixed');
     };
 
     let lampsShown = '';
