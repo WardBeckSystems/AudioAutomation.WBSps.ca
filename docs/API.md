@@ -21,11 +21,11 @@ interface Address { device: Device; id: string; control: string }
 | `Change` | `address`, `kind`, `value`, `from`; optional `was`, `label`, `unit`, `minimum`, `maximum`, `momentary`, `over` (how long it lasts), `delay` (seconds the report is late) |
 | `AutomationEvent` | `number`, `pass` (0: the start preset), `time`, `value`, `was`, `from`; optional `over`, `gesture` |
 | `Track` | `key`, `address`, `kind`, `label`, `events` (in time order, the first is the preset); optional `unit`, `minimum`, `maximum`, `momentary`, `trim` (points `time`, `offset`, `pass`: the offset holds from its time) |
-| `Marker` | `time`, `label`; optional `started` (time of day of second 0 when it was put down) |
-| `TakeFile` | `format: 'wbs-automation'`, `version: 1`, `project`, `title`, `comment`, `started` (seconds since 1970, or null), `frameRate`, `passes`, `tracks`, `markers`, `sets`; optional `passStarts` (by pass: the time of day of second 0 during it) |
+| `Marker` | `time`, `label`; optional `started` (time of day of second 0 when it was put down), `over` (how long it lasts), `note` (the identifier of the review note that a file made it from) |
+| `TakeFile` | `format: 'wbs-automation'`, `version: 1`, `project`, `title`, `comment`, `started` (seconds since 1970, or null), `frameRate`, `passes`, `tracks`, `markers`, `sets`; optional `passStarts` (by pass: the time of day of second 0 during it), `recording` (`uuid`, `start`: the recording that the take goes with, and the second at which it starts) |
 | `Source` | `name`, `device`, `devices?`, `online`, `start(emit)`, `stop()`, `present(): Change[]`, `apply(address, value): Promise<boolean>` |
 | `Panel` | `id`, `title`, `mount(host, context): () => void` |
-| `Context` | `store`, `clock`, `player`, `sources`, `selection {keys, from, to}`, `select()`, `onSelect(listener)`, `tap` |
+| `Context` | `store`, `clock`, `player`, `sources`, `selection {keys, from, to}`, `select()`, `onSelect(listener)`, `tap`, `review?` (the review notes, `web/review-notes.ts`) |
 
 `trackKey(address)` gives `device/id/control`. `modeGroupOf(track)` gives its mode column.
 
@@ -125,10 +125,10 @@ One JSON (JavaScript Object Notation) object on each line.
 
 | `type` | Fields |
 |---|---|
-| `header` (first) | `format`, `version`, `project`, `title`, `comment`, `started`, `passStarts`, `frameRate`, `passes`, `sets`, `tracks[]`: `device`, `id`, `control`, `kind`, `label`, `unit`, `minimum`, `maximum`, `momentary` |
+| `header` (first) | `format`, `version`, `project`, `title`, `comment`, `started`, `passStarts`, `frameRate`, `passes`, `sets`, `recording`, `tracks[]`: `device`, `id`, `control`, `kind`, `label`, `unit`, `minimum`, `maximum`, `momentary` |
 | `keyframe` | `time: 0`, `state[]`: `device`, `id`, `control`, `value` |
 | `event` | `n`, `pass`, `time`, `tc`, `tai` (International Atomic Time, when the start is known), `device`, `id`, `control`, `value`, `was`, `unit`, `over`, `gesture`, `from` |
-| `marker` | `time`, `label`, `started` |
+| `marker` | `time`, `label`, `started`, `over`, `note` |
 | `trim` | `device`, `id`, `control`, `time`, `offset`, `pass` |
 
 `over` on an event of a level (a fader, a send, a parameter in decibels) is a ramp: the control goes from `was` to

@@ -53,7 +53,8 @@ const copyMeta = (meta: Omit<Meta, 'passStarts'> & Pick<TakeFile, 'passStarts'>)
   passes: meta.passes,
   passStarts: { ...meta.passStarts },
   markers: meta.markers.map((marker) => ({ ...marker })),
-  sets: Object.fromEntries(Object.entries(meta.sets).map(([name, members]) => [name, [...members]]))
+  sets: Object.fromEntries(Object.entries(meta.sets).map(([name, members]) => [name, [...members]])),
+  ...(meta.recording ? { recording: { ...meta.recording } } : {})
 });
 
 /** How many events are at or before a time (binary search). */
@@ -247,7 +248,8 @@ export function createStore(): PassStore {
     }
     const step: Step = { label, changes, orderBefore, orderAfter: list.map((track) => track.key), metaBefore: {}, metaAfter: {} };
     let metaChanged = false;
-    for (const name of Object.keys(metaBefore) as (keyof Meta)[]) {
+    // Both sides: the recording is not in every take.
+    for (const name of Object.keys({ ...metaBefore, ...meta }) as (keyof Meta)[]) {
       if (JSON.stringify(metaBefore[name]) === JSON.stringify(meta[name])) continue;
       Object.assign(step.metaBefore, { [name]: metaBefore[name] });
       Object.assign(step.metaAfter, { [name]: meta[name] });
@@ -504,6 +506,7 @@ export function createStore(): PassStore {
         take.passes = 0;
         take.passStarts = {};
         take.started = null;
+        delete take.recording;
       });
     },
     subscribe(listener) {

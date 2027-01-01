@@ -24,6 +24,7 @@
       "src/core/escape-markup",
       "src/core/looks",
       "src/core/tap-base",
+      "src/views/xtm/lib/dot-keyboard",
       "src/views/xtm/lib/dot-name"
     ],
     "otherModules": [

@@ -682,6 +682,7 @@ same origin as the editor would share it.
 | Folder | Holds |
 |---|---|
 | `web/model.ts` | the contract every part shares |
+| `web/review-notes.ts` | the review notes: kept in the browser until the Audio Tap has them (`/api/catalogue/notes`), and as markers in the files |
 | `web/sources/` | console strips, matrix and router, intercom, turrets and keys, statebase and module parameters, found notes |
 | `web/store.ts`, `web/player.ts`, `web/clock.ts` | tracks and undo; modes and playback; time |
 | `web/panels/` | transport, mode keys, timeline, EDL, editing, takes |

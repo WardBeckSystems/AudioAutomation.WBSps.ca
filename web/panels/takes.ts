@@ -9,6 +9,7 @@ import { exportFile, fileBase, fromDecisionList } from '../export/files.ts';
 import { readJournal, takeOfJournal } from '../tap-journal.ts';
 import type { ExportKind } from '../export/files';
 import type { Context, Panel, TakeFile } from '../model';
+import { withNotes } from '../review-notes.ts';
 import { ask } from '../../../src/app/ask.ts';
 
 interface Saved { project: string; title: string; version: number; saved: number; file: TakeFile }
@@ -205,7 +206,7 @@ function mount(host: HTMLElement, context: Context): () => void {
   };
 
   const download = (kind: ExportKind): void => {
-    const file = exportFile(kind, store.take(), version || undefined);
+    const file = exportFile(kind, withNotes(store.take(), context.review?.list() ?? []), version || undefined);
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([file.data], { type: file.type }));
     link.download = file.name;
