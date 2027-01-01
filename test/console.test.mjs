@@ -6,10 +6,14 @@ import { consoleSource } from '../web/sources/console.ts';
 const send = () => ({ level_db: -60, pre: false, on: true });
 const desk = {
   channels: [{ ch: 7, label: 'KICK', level_db: 0, on: true, pan: 0, subs: [false, false], gca: 0, flow: '', filt_module: 'M462B.17', comp_module: 'M466.7', aux: [send()] }],
+  // Channel 8 has a second input, and hears it (XTM (Ward-Beck XTM console) #429).
+  channels_with_two_inputs: [{ ch: 8, label: 'HOST', level_db: 0, on: true, flow: 'a', sens_db: 0, input: 2, input_in_use: 2, second: { flow: 'b', label: 'HOST SPARE', sens_db: -4 } }],
   groups: [{ group: 1, label: 'SUB 1', level_db: 0, on: true, aux: [send()] }],
   aux_masters: [{ level_db: 0, on: true }],
   gcas: [{ gca: 1, level_db: 0, on: true }]
 };
+desk.channels.push(...desk.channels_with_two_inputs);
+delete desk.channels_with_two_inputs;
 const modules = { racks: { 'M462B.17': { on: true, keyed: false, settings: { lf_gain_db: 0 } } } };
 const posts = [];
 let away = false;
@@ -34,6 +38,10 @@ await pause(250);
 assert.equal(changes.length, 0, 'the first look is silent');
 assert.ok(source.online);
 assert.ok(source.present().some((change) => change.address.id === 'CH007' && change.address.control === 'equaliser.lf_gain_db'));
+// A channel with one input (an older Tap) has no control of the second; a channel on input 2 has the name of that source.
+assert.equal(source.present().some((change) => change.address.id === 'CH007' && /^(input|second-)/.test(change.address.control)), false);
+assert.deepEqual(source.present().filter((change) => change.address.id === 'CH008' && /^(input|second-)/.test(change.address.control)).map((change) => [change.address.control, change.value, change.label]),
+  [['input', 2, 'HOST SPARE'], ['second-source', 'b', 'HOST SPARE'], ['second-sensitivity', -4, 'HOST SPARE']]);
 
 desk.channels[0].level_db = -6.5;
 desk.channels[0].on = false;
@@ -48,6 +56,9 @@ const bodies = [
   [at('CH007', 'mute'), false, { ch: 7, on: true }],
   [at('CH007', 'sub-2'), true, { ch: 7, subs: { 2: true } }],
   [at('CH007', 'aux1.level'), -3, { ch: 7, aux: 1, level_db: -3 }],
+  [at('CH008', 'input'), 1, { ch: 8, input: 1 }],
+  [at('CH008', 'second-source'), 'c', { ch: 8, second: { flow: 'c' } }],
+  [at('CH008', 'second-sensitivity'), 6, { ch: 8, second: { sens_db: 6 } }],
   [at('GRP1', 'aux1.mute'), true, { group: 1, aux: 1, on: false }],
   [at('AUX1', 'fader'), 99, { aux_master: 1, level_db: 10 }],
   [at('GCA1', 'mute'), true, { gca: 1, on: false }],
@@ -63,6 +74,7 @@ assert.equal(await source.apply(at('CH099', 'fader'), 0), false);
 // The Tap now shows what was sent: none of it is news.
 Object.assign(desk.channels[0], { level_db: -10, on: true, subs: [false, true] });
 desk.channels[0].aux[0].level_db = -3;
+Object.assign(desk.channels[1], { input: 1, input_in_use: 1, second: { flow: 'c', label: 'HOST SPARE', sens_db: 6 } });
 desk.groups[0].aux[0].on = false;
 desk.aux_masters[0].level_db = 10;
 desk.gcas[0].on = false;
