@@ -6,80 +6,80 @@
    "unit": "api",
    "status": "skipped",
    "why": "--no-api",
-   "date": "2027-01-01T01:44:13Z",
-   "fingerprint": "61f4559d5f849c41204c35fd355c49e15c9c997683e886bd4df6b44e3ba56745",
-   "shellCommit": "c009eb7cd55048a3ec6a1345b0fde4be4d57ea36",
-   "moduleCommit": "2ed74af2fe739b08b0c4393c0a6aa6c6785bae20",
+   "date": "2027-01-01T20:23:35Z",
+   "fingerprint": "ece68aa92e8d247f290dea196499f3629c05d4db338707a6736f09c96586aefc",
+   "shellCommit": "c5c63c4873e283a608cbfbb234713e2d4c1c6112",
+   "moduleCommit": "d5f471a18e0e38fc9a7b584fc640bdb76df5e961",
    "tools": {
     "node": "24.11",
     "chrome": "159",
     "vite": "8.3.8"
    },
-   "dependencies": "9306b525806c"
+   "dependencies": "831ac556c1df"
   },
   "checks": {
    "format": 1,
    "unit": "checks",
    "status": "pass",
    "why": "1 ran",
-   "date": "2027-01-01T02:00:35Z",
-   "fingerprint": "61f4559d5f849c41204c35fd355c49e15c9c997683e886bd4df6b44e3ba56745",
-   "shellCommit": "c009eb7cd55048a3ec6a1345b0fde4be4d57ea36",
-   "moduleCommit": "2ed74af2fe739b08b0c4393c0a6aa6c6785bae20",
+   "date": "2027-01-01T20:23:35Z",
+   "fingerprint": "ece68aa92e8d247f290dea196499f3629c05d4db338707a6736f09c96586aefc",
+   "shellCommit": "c5c63c4873e283a608cbfbb234713e2d4c1c6112",
+   "moduleCommit": "d5f471a18e0e38fc9a7b584fc640bdb76df5e961",
    "tools": {
     "node": "24.11",
     "chrome": "159",
     "vite": "8.3.8"
    },
-   "dependencies": "9306b525806c"
+   "dependencies": "831ac556c1df"
   },
   "golden": {
    "format": 1,
    "unit": "golden",
    "status": "skipped",
    "why": "no views listed",
-   "date": "2027-01-01T02:00:35Z",
-   "fingerprint": "61f4559d5f849c41204c35fd355c49e15c9c997683e886bd4df6b44e3ba56745",
-   "shellCommit": "c009eb7cd55048a3ec6a1345b0fde4be4d57ea36",
-   "moduleCommit": "2ed74af2fe739b08b0c4393c0a6aa6c6785bae20",
+   "date": "2027-01-01T20:23:35Z",
+   "fingerprint": "ece68aa92e8d247f290dea196499f3629c05d4db338707a6736f09c96586aefc",
+   "shellCommit": "c5c63c4873e283a608cbfbb234713e2d4c1c6112",
+   "moduleCommit": "d5f471a18e0e38fc9a7b584fc640bdb76df5e961",
    "tools": {
     "node": "24.11",
     "chrome": "159",
     "vite": "8.3.8"
    },
-   "dependencies": "9306b525806c"
+   "dependencies": "831ac556c1df"
   },
   "links": {
    "format": 1,
    "unit": "links",
    "status": "pass",
    "why": "5 pages (built-in check: relative paths; no anchors, no outside hosts)",
-   "date": "2027-01-01T02:00:35Z",
-   "fingerprint": "61f4559d5f849c41204c35fd355c49e15c9c997683e886bd4df6b44e3ba56745",
-   "shellCommit": "c009eb7cd55048a3ec6a1345b0fde4be4d57ea36",
-   "moduleCommit": "2ed74af2fe739b08b0c4393c0a6aa6c6785bae20",
+   "date": "2027-01-01T20:23:35Z",
+   "fingerprint": "ece68aa92e8d247f290dea196499f3629c05d4db338707a6736f09c96586aefc",
+   "shellCommit": "c5c63c4873e283a608cbfbb234713e2d4c1c6112",
+   "moduleCommit": "d5f471a18e0e38fc9a7b584fc640bdb76df5e961",
    "tools": {
     "node": "24.11",
     "chrome": "159",
     "vite": "8.3.8"
    },
-   "dependencies": "9306b525806c"
+   "dependencies": "831ac556c1df"
   },
   "rust": {
    "format": 1,
    "unit": "rust",
    "status": "skipped",
    "why": "--no-rust",
-   "date": "2027-01-01T01:44:13Z",
-   "fingerprint": "61f4559d5f849c41204c35fd355c49e15c9c997683e886bd4df6b44e3ba56745",
-   "shellCommit": "c009eb7cd55048a3ec6a1345b0fde4be4d57ea36",
-   "moduleCommit": "2ed74af2fe739b08b0c4393c0a6aa6c6785bae20",
+   "date": "2027-01-01T20:23:35Z",
+   "fingerprint": "ece68aa92e8d247f290dea196499f3629c05d4db338707a6736f09c96586aefc",
+   "shellCommit": "c5c63c4873e283a608cbfbb234713e2d4c1c6112",
+   "moduleCommit": "d5f471a18e0e38fc9a7b584fc640bdb76df5e961",
    "tools": {
     "node": "24.11",
     "chrome": "159",
     "vite": "8.3.8"
    },
-   "dependencies": "9306b525806c"
+   "dependencies": "831ac556c1df"
   },
   "tests": {
    "format": 1,
@@ -181,7 +181,7 @@
    "SUB MODULE - AudioAutomation.WBSps.ca/web/store.ts",
    "SUB MODULE - AudioAutomation.WBSps.ca/web/strips.ts"
   ],
-  "9306b525806c": [
+  "831ac556c1df": [
    "SUB MODULE - AudioAutomation.WBSps.ca/LICENSE",
    "SUB MODULE - AudioAutomation.WBSps.ca/NOTICE",
    "SUB MODULE - AudioAutomation.WBSps.ca/README.md",
@@ -222,12 +222,17 @@
    "SUB MODULE - AudioAutomation.WBSps.ca/test/intercom.test.mjs",
    "SUB MODULE - AudioAutomation.WBSps.ca/test/link.test.mjs",
    "SUB MODULE - AudioAutomation.WBSps.ca/test/loop.test.mjs",
+   "SUB MODULE - AudioAutomation.WBSps.ca/test/midi-alignment.mjs",
    "SUB MODULE - AudioAutomation.WBSps.ca/test/midi-map.test.mjs",
+   "SUB MODULE - AudioAutomation.WBSps.ca/test/mmc.test.mjs",
    "SUB MODULE - AudioAutomation.WBSps.ca/test/modes.test.mjs",
    "SUB MODULE - AudioAutomation.WBSps.ca/test/module-test.json",
    "SUB MODULE - AudioAutomation.WBSps.ca/test/mtc.test.mjs",
    "SUB MODULE - AudioAutomation.WBSps.ca/test/notes.test.mjs",
+   "SUB MODULE - AudioAutomation.WBSps.ca/test/pair-lines.test.mjs",
    "SUB MODULE - AudioAutomation.WBSps.ca/test/player.test.mjs",
+   "SUB MODULE - AudioAutomation.WBSps.ca/test/read-moves-faders.mjs",
+   "SUB MODULE - AudioAutomation.WBSps.ca/test/real-tap.mjs",
    "SUB MODULE - AudioAutomation.WBSps.ca/test/review-notes.test.mjs",
    "SUB MODULE - AudioAutomation.WBSps.ca/test/routing.test.mjs",
    "SUB MODULE - AudioAutomation.WBSps.ca/test/run.mjs",
@@ -238,6 +243,7 @@
    "SUB MODULE - AudioAutomation.WBSps.ca/test/store.test.mjs",
    "SUB MODULE - AudioAutomation.WBSps.ca/test/strips.test.mjs",
    "SUB MODULE - AudioAutomation.WBSps.ca/test/tap-journal.test.mjs",
+   "SUB MODULE - AudioAutomation.WBSps.ca/test/tap-log.mjs",
    "SUB MODULE - AudioAutomation.WBSps.ca/test/ticker.test.mjs",
    "SUB MODULE - AudioAutomation.WBSps.ca/test/timeline.test.mjs",
    "SUB MODULE - AudioAutomation.WBSps.ca/test/transport.test.mjs",
@@ -258,10 +264,12 @@
    "SUB MODULE - AudioAutomation.WBSps.ca/web/look.ts",
    "SUB MODULE - AudioAutomation.WBSps.ca/web/loop.ts",
    "SUB MODULE - AudioAutomation.WBSps.ca/web/main.ts",
+   "SUB MODULE - AudioAutomation.WBSps.ca/web/mmc.ts",
    "SUB MODULE - AudioAutomation.WBSps.ca/web/model.ts",
    "SUB MODULE - AudioAutomation.WBSps.ca/web/mtc.ts",
    "SUB MODULE - AudioAutomation.WBSps.ca/web/notes-follow.ts",
    "SUB MODULE - AudioAutomation.WBSps.ca/web/order.ts",
+   "SUB MODULE - AudioAutomation.WBSps.ca/web/pair-lines.ts",
    "SUB MODULE - AudioAutomation.WBSps.ca/web/panels/edit.ts",
    "SUB MODULE - AudioAutomation.WBSps.ca/web/panels/event-list.ts",
    "SUB MODULE - AudioAutomation.WBSps.ca/web/panels/modes.ts",
