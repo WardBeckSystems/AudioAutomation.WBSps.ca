@@ -693,10 +693,16 @@ same origin as the editor would share it.
 ```sh
 node --test test/*.test.mjs
 node test/end-to-end.mjs <build folder with automation.html>    # the editor in a headless browser, against a fake Tap
+# against a real Audio Tap that the test starts itself (its own port and folders, a dry run; never the installed Tap):
+node test/midi-alignment.mjs <built XTM folder> <Audio Tap checkout>     # the .mid file against the SPROCKETS audio files
+node test/tap-log.mjs <built XTM folder> <Audio Tap checkout>            # TAP LOG: record, load, play; a fade is one ramp
+node test/read-moves-faders.mjs <built XTM folder> <Audio Tap checkout>  # in READ the fader moves on the console's page
 node test/windows.mjs <build folder with index.html and automation.html>    # two editors and the console strips
 ```
 
-The unit tests need only this repository. The other two need a build of the XTM.
+The unit tests need only this repository. The others need a build of the XTM; the three against a real Audio Tap also
+need a built Tap (`target/debug/ward-beck-audio-tap` in its checkout). With the Tap, a `.mid` event stands within 0.3 s
+of its sound in the audio file: the editor asks the Tap for the console ten times a second.
 
 ## Limits
 
