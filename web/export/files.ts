@@ -384,7 +384,7 @@ export function toMidi(given: TakeFile): Uint8Array<ArrayBuffer> {
   return all;
 }
 
-/** The EDL for a person to read: number, time code, id, control, was > value, label. */
+/** The EDL for a person to read: number, time code, id, control, was > value, label. A ramp says how long it takes: `OVER 2 s`. */
 export function toText(given: TakeFile): string {
   const take = foldedTake(given);
   const plain = (text: string): string => text.replace(/[\u0000-\u001f\u007f]+/g, ' ');
@@ -395,7 +395,7 @@ export function toText(given: TakeFile): string {
     time: event.time,
     line: [
       String(event.number).padStart(6, '0'), timeCode(event.time, take.frameRate, startOfPass(take, event.pass)), plain(track.address.id).padEnd(8),
-      plain(track.address.control).toUpperCase().padEnd(10), `${show(event.was)} > ${show(event.value)} ${plain(track.unit ?? '')}`.trim(),
+      plain(track.address.control).toUpperCase().padEnd(10), `${show(event.was)} > ${show(event.value)} ${plain(track.unit ?? '')}${track.kind === 'level' && event.over ? ` OVER ${show(event.over)} s` : ''}`.trim(),
       track.label ? `"${plain(track.label)}"` : ''
     ].join('  ').trimEnd()
   }));

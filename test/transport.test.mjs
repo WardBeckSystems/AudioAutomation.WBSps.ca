@@ -5,7 +5,7 @@ import test from 'node:test';
 
 registerHooks({
   resolve: (specifier, context, next) => specifier.endsWith('/sources/notes.ts')
-    ? { url: 'data:text/javascript,export const noteListening = () => false; export const setNoteListening = () => {};', shortCircuit: true }
+    ? { url: 'data:text/javascript,export const MASTER_FLOW = 0; export const noteFeed = () => 0; export const setNoteFeed = () => {}; export const noteListening = () => false; export const setNoteListening = () => {};', shortCircuit: true }
     : next(specifier, context)
 });
 const { neighbourMarker } = await import('../web/panels/transport.ts');

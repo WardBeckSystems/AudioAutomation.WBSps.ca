@@ -2,6 +2,7 @@
 /** The command journal of the Audio Tap as a take: each command on its control, at its time of day, from the keyframe. */
 import assert from 'node:assert/strict';
 import { readJournal, takeOfJournal } from '../web/tap-journal.ts';
+import { valueAt } from '../web/edit.ts';
 import { toDecisionList, fromDecisionList } from '../web/export/files.ts';
 
 const noon = Date.UTC(2026, 11, 28, 12) / 1000;
@@ -112,4 +113,37 @@ const read = await readJournal('http://tap', async (address) => {
 });
 assert.deepEqual(requests, ['?after=0', '?keyframe=2', '?keyframe=3']);
 assert.deepEqual(read.keyframes.map((one) => [one.number, !!one.state]), [[2, true], [3, true]]);
+
+// A fade of a snapshot recall is one ramp: where it began, where it ends and how long it takes. What the Tap sets on
+// the way is not in the journal.
+const ramped = structuredClone(withFader);
+const fade = (seconds, body) => ({ ...line(seconds, '/api/params', body, 'tap/snapshot-fade'), cause: '/api/snapshot' });
+ramped.events = [fade(10, { path: 'faders/1/level', value: -40, was: -10, 'over_seconds': 6 })];
+const rampOf = (journal) => takeOfJournal(journal, 30).tracks[0];
+assert.deepEqual(rampOf(ramped).events.slice(1).map(({ time, value, was, over, from }) => [time, value, was, over, from]),
+  [[10, -40, -10, 6, 'tap/snapshot-fade (/api/snapshot)']]);
+assert.deepEqual([9, 10, 13, 16, 20].map((time) => valueAt(rampOf(ramped), time)), [-10, -10, -25, -40, -40], 'the level on the way');
+// A hand, or a newer recall, that takes the fader while it fades ends the ramp where the fader was then.
+ramped.events.push(line(13, '/api/faders', { ch: 1, level_db: -12 }));
+assert.deepEqual(rampOf(ramped).events.slice(1).map(({ time, value, was, over }) => [time, value, was, over]), [[10, -25, -10, 3], [13, -12, -25, undefined]]);
+// A keyframe read while a fader is on its way puts nothing right.
+ramped.events.pop();
+ramped.keyframes = [keyframe(2, 12, desk(-20.1))];
+assert.equal(rampOf(ramped).events.length, 2);
+
+// A journal of an older Tap holds the steps of a fade, twenty a second: they are joined into the same one ramp.
+const stepped = structuredClone(withFader);
+const step = (seconds, level) => ({ ...line(seconds, '/api/faders', { ch: 1, level_db: level }, 'tap/snapshot-fade'), cause: '/api/snapshot' });
+stepped.events = [line(5, '/api/faders', { ch: 1, level_db: -20 }), ...Array.from({ length: 40 }, (_, place) => step(10.05 + place * 0.05, -20 + (place + 1) * 0.5)),
+  line(30, '/api/faders', { ch: 1, level_db: -5 })];
+assert.deepEqual(rampOf(stepped).events.slice(1).map(({ time, value, was, over }) => [time, value, was, over]),
+  [[5, -20, -10, undefined], [10, 0, -20, 2], [30, -5, 0, undefined]]);
+// Two commands of a recall are no fade.
+stepped.events = [step(10, -3), step(10.05, -4)];
+assert.deepEqual(rampOf(stepped).events.slice(1).map(({ time, value, over }) => [time, value, over]), [[10, -3, undefined], [10.05, -4, undefined]]);
+
+// What a module did by itself is listed with the commands that are only read.
+const own = takeOfJournal({ ...answer, events: [line(4, '/api/pods', { id: 'POD16', 'by_itself': { keyed: true } }, 'tap/p160')] }, 30);
+assert.deepEqual(own.tracks.map((track) => [track.key, track.events.at(-1).value, track.events.at(-1).from]),
+  [['system/JOURNAL.PODS/command', '{"id":"POD16","by_itself":{"keyed":true}}', 'tap/p160']]);
 console.log('tap journal: passed');

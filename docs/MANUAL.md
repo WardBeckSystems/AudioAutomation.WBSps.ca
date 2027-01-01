@@ -61,9 +61,10 @@ a reload. Every recording pass that is kept is also saved as a new version, and 
 | LOCAL ZERO | show times counted from the local zero |
 | 24 · 25 · 29.97 DROP · 29.97 · 30 | frames each second |
 | UNDO · REDO | the last edit or pass; not while a pass is open |
-| NOTES | listen for notes, chord, tempo and beat in the audio; RECORD starts it by itself and ends it |
+| NOTES | listen for notes, chord, tempo and beat in the audio; RECORD starts it by itself and ends it. The list that comes beside it at the first press picks the audio: MASTER OUTPUT, or any other flow of the Tap (kept in this browser) |
 | FULL SCREEN | the editor over the whole screen; again, or Escape, to leave. In the console bucket, use POP OUT first if the browser refuses |
 | MTC OUT and its list | send MIDI Time Code to the output you pick; nothing is sent before you pick |
+| MMC | MIDI Machine Control, both ways: stop, play, record and locate go to the output picked in the same list, and are obeyed from every MIDI input; nothing is sent before you pick, nothing is obeyed while the key is out |
 
 ## 4. Automation modes
 
@@ -208,6 +209,15 @@ matrix and parameters play back like recorded ones. Intercom, recorder and other
 events with their text; they are never sent. Moves made at a control surface, by LOGIC or over a control protocol are in it
 too; the event tells who made them, and which recall or undo caused them.
 
+A snapshot recall with a fade time is one event for each fader: a ramp from where the fader stood to where it goes, with
+its length. Playback moves the fader along it. A journal of an older Tap has the steps of the fade; the editor joins
+them into the same ramp when it loads the journal.
+
+What a module did by itself is listed too, as `JOURNAL.PODS` or `JOURNAL.A566` events with `by_itself` in their text:
+the DUCKER of a P160 took the programme down or let it back, an input of the A566 automatic mixer was turned down by
+the talk or came back. The Tap looks four times a second, so such an event can stand a quarter of a second late. They
+are a record: playback never sends them, the module does it again by itself from the audio.
+
 At each new audio file, and each ten minutes, the Tap also notes where every control stands. Where that differs from the
 last command, the take gets an event from `keyframe`, so a locate is right even when something moved with no command.
 
@@ -270,6 +280,11 @@ RUN, STOP and LOCATE belong to the editor; they are never sent to the Tap. Time 
 small step back of SPROCKETS holds the time, a large one is not followed. A locate closes the open pass and keeps it.
 
 **MTC OUT** sends the editor's time to other machines. 29.97 non-drop goes out with the code for 30.
+
+**MMC** sends what the transport does to the picked MIDI output: STOP, PLAY, RECORD STROBE (a start with RECORD in, or
+RECORD pushed in while time runs), RECORD EXIT (RECORD out while time runs) and LOCATE with the time code. The same five
+commands from any MIDI input are carried out: PLAY is RUN, RECORD STROBE puts RECORD in and runs, LOCATE goes to the
+time code. A command that came in is not sent back out. Incoming MIDI Time Code is not followed.
 
 ## 11. What is recorded
 

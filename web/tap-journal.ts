@@ -8,12 +8,19 @@
  * command (intercom, recorder, snapshot …) becomes an event of the track `JOURNAL.<route>`, with its body as text: it is
  * there to be read and is never sent. The first keyframe of the journal gives each track its value at the start.
  *
+ * A fade of a snapshot recall is one ramp on each fader that it moves: the Tap writes it as one command with `was`,
+ * `value` and `over_seconds`. A journal of an older Tap holds each step of the fade (twenty a second); those steps are
+ * joined here into the same one ramp. A command that comes while a ramp still runs ends the ramp there.
+ *
+ * What a module did by itself (`by_itself` in the body: a ducker that went down) is listed like the other commands that
+ * are only read.
+ *
  * The later keyframes (one for each audio file, and each ten minutes) put right what no command told: where a control
  * stands elsewhere than its last command left it, the track gets an event from `keyframe`. So the state at any time comes
  * from the nearest keyframe at or before it and the commands after that. An older journal has only the first one.
  */
 import { trackKey } from './model.ts';
-import type { Address, ControlKind, TakeFile, Track, Value } from './model';
+import type { Address, AutomationEvent, ControlKind, TakeFile, Track, Value } from './model';
 import { deskControls, moduleControls } from './sources/console.ts';
 import type { Control, Desk, Modules } from './sources/console';
 import { JOIN, readMatrix, readRouter, RETURN_ID } from './sources/routing.ts';
@@ -54,6 +61,12 @@ const OWNERS = ['ch', 'group', 'aux_master', 'id', 'aux'];
 const CARRY_OUT = 1;
 /** The Tap gives a parameter to two decimal places, so a smaller difference is no change. */
 const ROUNDING = 0.0051;
+/** The time between two steps of a fade of the Tap (apps/snapshot/src/recall.rs STEP), in seconds. */
+const FADE_STEP = 0.05;
+/** Steps of one fade are no further apart than this, in seconds: a busy Tap can be late with some. */
+const LONGEST_STEP = 0.25;
+/** The fewest steps in a row that count as a fade. */
+const FEWEST_STEPS = 3;
 const PROBE_NUMBER = 918273;
 const PROBE_TEXT = 'probe';
 
@@ -111,6 +124,61 @@ function routingMove(path: string, body: Fields): Move | null {
     address: address(`MTX${two(output)}`, `input${two(input)}.${part}`), kind: part === 'on' ? 'switch' : 'level', value,
     ...(part === 'on' ? {} : part === 'level' ? { unit: 'dB', minimum: -80, maximum: 10 } : { unit: 'milliseconds', minimum: 0, maximum: 1000 })
   };
+}
+
+const thousandths = (value: number): number => Math.round(value * 1000) / 1000;
+
+/** The seconds that a command says its move takes (a fade of a recall), or undefined. */
+function rampSeconds(line: JournalLine): number | undefined {
+  if (line.path !== '/api/params' || !isObject(line.body)) return undefined;
+  const { 'over_seconds': seconds, was } = line.body;
+  return typeof seconds === 'number' && seconds > 0 && typeof was === 'number' ? seconds : undefined;
+}
+
+/** Whether the last event is a ramp that has not reached its end at `time`. */
+const ramping = (last: AutomationEvent | undefined, time: number): last is AutomationEvent & { over: number; value: number; was: number } =>
+  !!last && last.over !== undefined && typeof last.value === 'number' && typeof last.was === 'number' && time < last.time + last.over;
+
+/**
+ * Ends a ramp that still runs at `time`, where it is then: something else moves the control from there. Gives the value
+ * that the control has at that time.
+ */
+export function endRamp(events: AutomationEvent[], time: number): Value {
+  const last = events.at(-1)!;
+  if (!ramping(last, time)) return last.value;
+  const length = Math.max(0, time - last.time);
+  last.value = thousandths(last.was + (last.value - last.was) * length / last.over);
+  if (length > 0) last.over = thousandths(length);
+  else delete (last as AutomationEvent).over;
+  return last.value;
+}
+
+/**
+ * Joins the steps of each fade into one ramp: events in a row of one level, from the same recall, no further apart than
+ * LONGEST_STEP. The ramp starts one step before the first one (the Tap writes the first step that long after the
+ * recall), and never before the event that it follows.
+ */
+export function joinFadeSteps(events: AutomationEvent[]): AutomationEvent[] {
+  const joined: AutomationEvent[] = [];
+  let run: AutomationEvent[] = [];
+  const close = (): void => {
+    if (run.length < FEWEST_STEPS) joined.push(...run);
+    else {
+      const first = run[0]!, last = run.at(-1)!;
+      const time = thousandths(Math.max(joined.at(-1)?.time ?? 0, first.time - FADE_STEP));
+      joined.push({ ...first, time, value: last.value, over: thousandths(last.time - time) });
+    }
+    run = [];
+  };
+  for (const event of events) {
+    const before = run.at(-1);
+    const step = event.pass > 0 && event.over === undefined && typeof event.value === 'number' && / \(\/api\/snapshot\)$/.test(event.from);
+    if (before && !(step && event.from === before.from && event.time - before.time <= LONGEST_STEP)) close();
+    if (step) run.push(event);
+    else joined.push(event);
+  }
+  close();
+  return joined;
 }
 
 const same = (first: Value, second: Value): boolean =>
@@ -204,19 +272,26 @@ export function takeOfJournal(answer: JournalAnswer, frameRate: number): TakeFil
   // Commands of two processes of the Tap can stand in the journal a little out of order.
   for (const line of [...answer.events].sort(byTime)) {
     const from = `${line.from ?? 'tap'}${line.cause ? ` (${line.cause})` : ''}`;
+    const over = rampSeconds(line);
     for (const move of movesOf(line)) {
       const { events } = trackOf(move);
-      events.push({ number: ++number, pass: 1, time: timeOf(line.tai), value: move.value, was: events.at(-1)!.value, from });
+      const time = timeOf(line.tai);
+      const was = endRamp(events, time);
+      const ramp = over !== undefined && move.kind === 'level' && typeof move.value === 'number';
+      events.push({ number: ++number, pass: 1, time, value: move.value, was: ramp ? (line.body as Fields)['was'] as number : was, from, ...(ramp ? { over } : {}) });
     }
   }
+  // A journal of an older Tap holds each step of a fade.
+  for (const track of tracks.values()) if (track.kind === 'level') track.events = joinFadeSteps(track.events);
 
   /** Puts a control where a keyframe found it, unless a command around the reading of the keyframe tells it already. */
   function correct(found: Omit<Move, 'value'>, value: Value, time: number, until: number): void {
     const events = tracks.get(trackKey(found.address))?.events;
     const place = events ? events.filter((event) => event.time <= time).length - 1 : -1;
     const before = events?.[place] ? events[place]!.value : first.get(trackKey(found.address));
-    // A control that the start does not know may have stood there all the time.
-    if (before === undefined || same(before, value)) return;
+    // A control that the start does not know may have stood there all the time. One on its way along a ramp is where
+    // the ramp has it, which the keyframe cannot put right.
+    if (before === undefined || same(before, value) || ramping(events?.[place], time)) return;
     if (events?.some((event) => event.pass > 0 && event.time > time - CARRY_OUT && event.time <= until)) return;
     const track = trackOf(found);
     const at = events ? place + 1 : track.events.length;

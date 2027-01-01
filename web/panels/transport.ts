@@ -3,9 +3,10 @@
  *  frame rate, undo and redo, the note listening key and the source lamps. */
 import type { Context, Marker, Panel } from '../model';
 import { generateTimeCode } from '../mtc.ts';
+import { machineControl } from '../mmc.ts';
 import { FRAME_RATES, REGISTER_COUNT, emptyRegisters, fromLocalTime, parseTimeCode, recallRegister, storeRegister, toLocalTime } from '../clock.ts';
 import type { TimeRegisters } from '../clock.ts';
-import { noteListening, setNoteListening } from '../sources/notes.ts';
+import { MASTER_FLOW, noteFeed, noteListening, setNoteFeed, setNoteListening } from '../sources/notes.ts';
 
 const abortWaitMilliseconds = 4000;
 const lampRefreshMilliseconds = 500;
@@ -62,8 +63,10 @@ function mount(host: HTMLElement, context: Context): () => void {
       ${key('undo', 'UNDO', 'Undo (Control+Z)')}
       ${key('redo', 'REDO', 'Redo (Control+Shift+Z)')}
       ${key('notes', 'NOTES', 'Listen for notes in the audio')}
+      <select class="au-screen au-notes-feed" aria-label="Audio that the note finder hears" title="The audio that the note finder hears" hidden></select>
       ${key('time-code', 'MTC OUT', 'Send MIDI Time Code from this clock, so that other machines follow it')}
-      <select class="au-screen au-time-code" aria-label="MIDI output for the time code" hidden></select>
+      ${key('machine-control', 'MMC', 'MIDI Machine Control: stop, play, record and locate go to the picked MIDI output, and are obeyed from every MIDI input')}
+      <select class="au-screen au-midi-output" aria-label="MIDI output for the time code and the machine control" hidden></select>
       ${key('full-screen', 'FULL SCREEN', 'The editor over the whole screen; press again, or Escape, to leave')}
     </div>
     <div class="au-row au-sources"></div>`;
@@ -153,6 +156,7 @@ function mount(host: HTMLElement, context: Context): () => void {
       lamp.title = `${source.name}: ${source.online ? 'online' : 'offline'}`;
     });
     press(button('record'), player.recording);
+    machine.look();
     button('abort').disabled = !store.passOpen;
     if (!store.passOpen && abortTimer !== undefined) disarmAbort();
     button('undo').disabled = button('redo').disabled = store.passOpen;
@@ -239,44 +243,85 @@ function mount(host: HTMLElement, context: Context): () => void {
     },
     undo: () => history('undo'),
     redo: () => history('redo'),
-    'time-code': () => void openTimeCode(),
+    'time-code': () => void openMidi('time-code'),
+    'machine-control': () => void openMidi('machine-control'),
     notes: () => {
       // The answer is the name of the audio heard, or the fault: it goes on the key's tooltip.
-      void setNoteListening(!noteListening()).then((heard) => {
-        button('notes').title = heard ? `Listen for notes: ${heard}` : 'Listen for notes in the audio';
-        draw();
-      });
+      void setNoteListening(!noteListening()).then(heardNotes);
+      void listFeeds();
     }
   };
 
-  /* The MTC OUT key asks the browser for a MIDI (Musical Instrument Digital Interface) connection, then the list picks the output. No output is picked by itself. */
-  const outputs = host.querySelector<HTMLSelectElement>('.au-time-code')!;
+  /* The list beside NOTES picks the audio that the finder hears: the master output unless another flow is picked. It is
+     filled and shown at the first press of NOTES, not at the start. */
+  const feeds = host.querySelector<HTMLSelectElement>('.au-notes-feed')!;
+  const heardNotes = (heard: string): void => {
+    button('notes').title = heard ? `Listen for notes: ${heard}` : 'Listen for notes in the audio';
+    draw();
+  };
+  const listFeeds = async (): Promise<void> => {
+    let flows: { id: string; label?: string }[] = [];
+    try {
+      const answer = await fetch(`${context.tap}/api/racks/flows`, { cache: 'no-store', signal: AbortSignal.timeout(4000) });
+      if (answer.ok) flows = ((await answer.json()) as { flows?: { id: string; label?: string }[] }).flows ?? [];
+    } catch { /* no Audio Tap: the list holds the master output and the kept choice */ }
+    const chosen = noteFeed();
+    const names = new Map<string, string>([[MASTER_FLOW, 'MASTER OUTPUT'], ...flows.filter((flow) => flow.id !== MASTER_FLOW).map((flow) => [flow.id, flow.label || flow.id] as [string, string])]);
+    if (!names.has(chosen)) names.set(chosen, chosen);
+    feeds.replaceChildren(...[...names].map(([id, name]) => new Option(name, id)));
+    feeds.value = chosen;
+    feeds.hidden = false;
+  };
+  feeds.addEventListener('change', () => void setNoteFeed(feeds.value).then((heard) => { if (noteListening() || heard) heardNotes(heard); }));
+
+  /* The MTC OUT and MMC keys ask the browser for a MIDI (Musical Instrument Digital Interface) connection, then the
+     list picks the output for both. No output is picked by itself. The list has a class of its own: with the class of
+     the time screen it was taken for that screen, and painted over as one. MTC OUT sends the time code (mtc.ts). MMC (MIDI
+     Machine Control, mmc.ts) sends stop, play, record and locate to that output and obeys them from every MIDI input. */
+  const outputs = host.querySelector<HTMLSelectElement>('.au-midi-output')!;
   let midi: MIDIAccess | undefined;
   let stopTimeCode: (() => void) | undefined;
+  let timeCodeOn = false;
+  let machineOn = false;
+  const pickedOutput = (): MIDIOutput | undefined => midi?.outputs.get(outputs.value);
+  const machine = machineControl({
+    clock, run, stop,
+    recording: () => player.recording,
+    setRecording: (on) => { player.recording = on; }
+  }, () => (machineOn ? pickedOutput() : undefined));
+  const heard = (event: MIDIMessageEvent): void => { if (machineOn && event.data && machine.obey(event.data)) draw(); };
   const listOutputs = (): void => {
     const chosen = outputs.value;
     outputs.replaceChildren(new Option('PICK A MIDI OUTPUT', ''), ...[...(midi?.outputs.values() ?? [])].map((port) => new Option(port.name ?? port.id, port.id)));
     outputs.value = chosen;
     if (outputs.value !== chosen) { outputs.value = ''; pickOutput(); }
+    // Each input, also one that is plugged in later, is listened to; `heard` obeys only while MMC is on.
+    for (const port of midi?.inputs.values() ?? []) port.onmidimessage = heard;
   };
   const pickOutput = (): void => {
     stopTimeCode?.();
-    const port = midi?.outputs.get(outputs.value);
-    stopTimeCode = port ? generateTimeCode(clock, port) : undefined;
-    press(button('time-code'), !!port);
+    const port = pickedOutput();
+    stopTimeCode = timeCodeOn && port ? generateTimeCode(clock, port) : undefined;
+    press(button('time-code'), timeCodeOn && !!port);
+    press(button('machine-control'), machineOn);
+    outputs.hidden = !timeCodeOn && !machineOn;
   };
   outputs.addEventListener('change', pickOutput);
-  const openTimeCode = async (): Promise<void> => {
-    if (!outputs.hidden) { outputs.hidden = true; outputs.value = ''; pickOutput(); return; }
-    try {
-      midi ??= await navigator.requestMIDIAccess({ sysex: true });
-    } catch {
-      button('time-code').title = 'This browser gave no MIDI: allow it for this page';
-      return;
+  /** Turns MTC OUT or MMC on or off. The first one that goes on asks the browser for MIDI. */
+  const openMidi = async (key: 'time-code' | 'machine-control'): Promise<void> => {
+    const on = key === 'time-code' ? !timeCodeOn : !machineOn;
+    if (on && !midi) {
+      try {
+        midi = await navigator.requestMIDIAccess({ sysex: true });
+      } catch {
+        button(key).title = 'This browser gave no MIDI: allow it for this page';
+        return;
+      }
+      midi.onstatechange = listOutputs;
     }
-    midi.onstatechange = listOutputs;
+    if (key === 'time-code') timeCodeOn = on; else machineOn = on;
     listOutputs();
-    outputs.hidden = false;
+    pickOutput();
   };
 
   const clicked = (event: MouseEvent) => {
@@ -317,6 +362,8 @@ function mount(host: HTMLElement, context: Context): () => void {
 
   return () => {
     stopTimeCode?.();
+    machine.stop();
+    for (const port of midi?.inputs.values() ?? []) port.onmidimessage = null;
     stopClock();
     stopStore();
     stopPlayer();

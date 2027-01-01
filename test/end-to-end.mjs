@@ -501,6 +501,64 @@ try {
   assert.equal(await evaluate('!!document.fullscreenElement'), false);
   proved('FULL SCREEN fills the screen and leaves it');
 
+  // MIDI (Musical Instrument Digital Interface) Time Code and Machine Control, with an output and an input of the test: no MIDI port is opened.
+  await evaluate(`(() => {
+    window.midiSent = [];
+    const output = { id: 'test-output', name: 'TEST OUTPUT', send: (data) => window.midiSent.push([...data]) };
+    window.midiInput = { id: 'test-input', name: 'TEST INPUT', onmidimessage: null };
+    navigator.requestMIDIAccess = () => Promise.resolve({ outputs: new Map([[output.id, output]]), inputs: new Map([[window.midiInput.id, window.midiInput]]), onstatechange: null });
+  })()`);
+  const midiSent = () => evaluate('window.midiSent.splice(0)');
+  const machineCommands = async () => (await midiSent()).filter((data) => data[0] === 0xf0 && data[3] === 6).map((data) => data[4]);
+  const midiIn = (bytes) => evaluate(`window.midiInput.onmidimessage({ data: new Uint8Array(${JSON.stringify(bytes)}) })`);
+  const outputList = () => evaluate(`(() => { const list = document.querySelector('.au-midi-output'); return { hidden: list.hidden, names: [...list.options].map((option) => option.textContent) }; })()`);
+  const timeShown = () => evaluate(`(() => { const screen = document.querySelector('[data-part="time"]'); return !screen.hidden && screen.offsetWidth > 0 && /^\\d\\d[:;]/.test(screen.textContent.trim()); })()`);
+  assert.equal((await outputList()).hidden, true);
+  await press('.au-transport', 'MMC');
+  await sleep(300);
+  assert.deepEqual(await outputList(), { hidden: false, names: ['PICK A MIDI OUTPUT', 'TEST OUTPUT'] });
+  assert.equal(await timeShown(), true, 'the time screen stays: the list of outputs is another element');
+  await press('.au-transport', 'RUN');
+  await sleep(300);
+  await press('.au-transport', 'STOP');
+  assert.deepEqual(await midiSent(), [], 'nothing is sent before an output is picked');
+  await evaluate(`(() => { const list = document.querySelector('.au-midi-output'); list.value = 'test-output'; list.dispatchEvent(new Event('change')); })()`);
+  await typeInto('.au-locate-field', '00:01:10:00');
+  await press('.au-transport', 'RUN');
+  await sleep(300);
+  await press('.au-transport', 'STOP');
+  assert.deepEqual(await machineCommands(), [0x44, 0x02, 0x01], 'LOCATE, RUN and STOP go out as locate, play and stop');
+  await midiIn([0xf0, 0x7f, 0x7f, 0x06, 0x44, 0x06, 0x01, 0x60, 0, 30, 0, 0, 0xf7]);
+  assert.match(await text('[data-part="time"]'), /^00:00:30/, 'a locate that comes in is gone to');
+  await midiIn([0xf0, 0x7f, 0x7f, 0x06, 0x02, 0xf7]);
+  await sleep(600);
+  assert.equal(await pressed('.au-transport', 'RECORD'), 'false');
+  assert.doesNotMatch(await text('[data-part="time"]'), /^00:00:30[:;]00/, 'a play that comes in runs the time');
+  await midiIn([0xf0, 0x7f, 0x7f, 0x06, 0x01, 0xf7]);
+  const stoodAt = await text('[data-part="time"]');
+  await sleep(400);
+  assert.equal(await text('[data-part="time"]'), stoodAt, 'a stop that comes in stops the time');
+  assert.deepEqual(await machineCommands(), [], 'what came in is not sent back');
+  proved('MMC: the transport goes to the picked MIDI output, and commands from a MIDI input are obeyed');
+  await press('.au-transport', 'MTC OUT');
+  await sleep(200);
+  await press('.au-transport', 'RUN');
+  await sleep(500);
+  await press('.au-transport', 'STOP');
+  const afterTimeCode = await midiSent();
+  assert.ok(afterTimeCode.filter((data) => data[0] === 0xf1).length >= 20, 'quarter frames of time code while time runs');
+  assert.ok(afterTimeCode.some((data) => data[0] === 0xf0 && data[3] === 1), 'a full frame at the start or the stop');
+  assert.equal(await pressed('.au-transport', 'MTC OUT'), 'true');
+  await press('.au-transport', 'MTC OUT');
+  await press('.au-transport', 'MMC');
+  await sleep(200);
+  assert.equal((await outputList()).hidden, true, 'both keys out: the list goes');
+  await press('.au-transport', 'RUN');
+  await sleep(300);
+  await press('.au-transport', 'STOP');
+  assert.deepEqual(await midiSent(), [], 'both keys out: nothing is sent');
+  proved('MTC OUT sends time code to the picked output; with both keys out nothing is sent');
+
   if (shots) {
     mkdirSync(shots, { recursive: true });
     const take = async (name) => {

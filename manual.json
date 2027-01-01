@@ -22,8 +22,8 @@
         {"name": "LOCAL ZERO", "does": "Shows each time counted from the local zero.", "match": ["[data-action=local-zero]"]},
         {"name": "24, 25, 29.97 DROP, 29.97 and 30", "does": "Set the frames each second.", "match": ["[data-action=rate]"]},
         {"name": "UNDO and REDO", "does": "Take the last edit or pass back, and do it again. They do not work while a pass is open.", "match": ["[data-action=undo], [data-action=redo]"]},
-        {"name": "NOTES", "does": "Listens for notes, chords, tempo and beats in the sound and writes them in the take. RECORD puts it in by itself.", "match": ["[data-action=notes]"]},
-        {"name": "MTC OUT", "does": "Opens the list of MIDI outputs and sends MIDI Time Code to the one that you pick.", "match": ["[data-action=time-code]"]},
+        {"name": "NOTES and its list", "does": "Listens for notes, chords, tempo and beats in the sound and writes them in the take. RECORD puts it in by itself. The list comes at the first push and picks the sound: MASTER OUTPUT or another flow of the Audio Tap.", "match": ["[data-action=notes]", ".au-notes-feed"]},
+        {"name": "MTC OUT, MMC and their list", "does": "MTC OUT opens the list of MIDI outputs and sends MIDI Time Code to the one that you pick. MMC (MIDI Machine Control) sends stop, play, record and locate to that output, and obeys them from each MIDI input.", "match": ["[data-action=time-code]", "[data-action=machine-control]", ".au-midi-output"]},
         {"name": "FULL SCREEN", "does": "Fills the screen with the editor. Push it again, or push Escape, to leave.", "match": ["[data-action=full-screen]"]},
         {"name": "Source lamps", "does": "Show which parts are on line: CONSOLE, ROUTING, INTERCOM, STATEBASE and NOTE FINDER.", "match": [".au-sources"]}
       ],
@@ -59,6 +59,16 @@
             "Push RUN."
           ],
           "result": "The other machine follows the time of the editor."
+        },
+        {
+          "title": "start and stop another machine with the editor, or the editor with another machine",
+          "steps": [
+            "Connect the machine to a MIDI output and a MIDI input of this computer.",
+            "Push MMC and permit MIDI when the browser asks.",
+            "Pick the output in the list.",
+            "Push RUN, STOP or LOCATE, or push the keys of the other machine."
+          ],
+          "result": "Each of the two starts, stops and locates the other. A start with RECORD in is sent as record."
         }
       ],
       "faults": [

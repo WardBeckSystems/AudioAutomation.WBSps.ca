@@ -18,7 +18,7 @@
  *   stop, and every trim offset written is carried on to the end of the take.
  */
 import { GROUPS_OF_MODE, MODE_GROUPS, modeGroupOf, trackKey } from './model.ts';
-import { offsetValue, trimAt } from './take.ts';
+import { offsetValue, rampedValue, trimAt } from './take.ts';
 import type { AutomationEvent, Change, Clock, Mode, ModeGroup, Player, Source, Store, TrimPoint, Value } from './model';
 
 export type AutomationPlayer = Player;
@@ -114,9 +114,10 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
     const events = before.get(key);
     if (!events) return undefined;
     let value = events[0]?.value;
-    for (const event of events) {
+    const level = description(key)?.kind === 'level';
+    for (const [position, event] of events.entries()) {
       if (event.time > time) break;
-      value = event.value;
+      value = level && position > 0 ? rampedValue(event, time) : event.value;
     }
     return value;
   };

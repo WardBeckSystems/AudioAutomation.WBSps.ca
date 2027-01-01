@@ -181,7 +181,7 @@ body.theme-wireframe .au-timeline .au-body {
 .au-edl-line[data-family="note"] > :nth-child(5) { color: #fb923c; }
 .au-edl-line[aria-selected="true"] > :nth-child(5) { color: #100; }
 
-.au-time-code { height: var(--wbs-key); max-width: 16rem; }
-.au-time-code[hidden] { display: none; }
+.au-midi-output, .au-notes-feed { height: var(--wbs-key); max-width: 16rem; }
+.au-midi-output[hidden], .au-notes-feed[hidden] { display: none; }
 /* a blink stops for a user who asks for less motion (docs/MASTER-GUIDE.md) */
 @media (prefers-reduced-motion: reduce) { .au-message.au-alarm { animation: none; } }

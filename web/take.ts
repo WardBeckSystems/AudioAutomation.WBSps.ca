@@ -5,6 +5,9 @@
  * Time of day: take time holds at STOP and moves at a locate, while the time of day runs on. So each pass notes where
  * take second 0 lay on the clock while it ran, and an event is matched to the audio files by the start of its own pass.
  *
+ * Ramps: a move that takes time (a fade of a snapshot recall) is one event with `over`; what plays on the way is worked
+ * out here.
+ *
  * Trim layer: offsets in decibels kept beside the recorded moves, each holding until the next. What plays is the move
  * plus the offset. Folding writes the sum into the moves and takes the layer away.
  */
@@ -18,6 +21,16 @@ export const startOfPass = (take: Pick<TakeFile, 'started' | 'passStarts'>, pass
 export function timeFromStart(take: Pick<TakeFile, 'started' | 'passStarts'>, pass: number, time: number): number {
   const start = startOfPass(take, pass);
   return start === null || take.started === null ? time : Math.max(0, time + start - take.started);
+}
+
+/**
+ * The value of a level at a time at or after its event: on the way from `was` to `value` while the ramp of the event
+ * runs (`over` seconds from its time), else `value`.
+ */
+export function rampedValue(event: AutomationEvent, time: number): Value {
+  const { over, value, was } = event;
+  if (!over || typeof value !== 'number' || typeof was !== 'number' || time >= event.time + over) return value;
+  return Math.round((was + (value - was) * Math.max(0, time - event.time) / over) * 1000) / 1000;
 }
 
 /** The trim offset that holds at a time; 0 before the first point and without a layer. */

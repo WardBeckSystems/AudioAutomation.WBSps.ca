@@ -6,7 +6,7 @@
  * still holds them; event objects are never changed, only replaced.
  */
 import { trackKey } from './model.ts';
-import { offsetValue, trimAt } from './take.ts';
+import { offsetValue, rampedValue, trimAt } from './take.ts';
 import type { AutomationEvent, Change, Store, TakeFile, Track, Value } from './model';
 
 /** The store, with one thing the shared contract lacks. */
@@ -477,7 +477,9 @@ export function createStore(): PassStore {
       // Playback follows the read list while a pass builds the write list.
       if (events && pass?.originals.has(key)) events = pass.originals.get(key)?.events ?? events.slice(0, 1);
       if (!events?.length) return undefined;
-      return events[Math.max(0, countUpTo(events, time) - 1)].value;
+      const position = Math.max(0, countUpTo(events, time) - 1);
+      // A level on its way along a ramp (a fade of a recall) is where the ramp has it.
+      return position > 0 && byKey.get(key)!.kind === 'level' ? rampedValue(events[position], time) : events[position].value;
     },
     beginPass,
     setStart,
