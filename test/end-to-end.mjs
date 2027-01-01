@@ -511,7 +511,7 @@ try {
   const midiSent = () => evaluate('window.midiSent.splice(0)');
   const machineCommands = async () => (await midiSent()).filter((data) => data[0] === 0xf0 && data[3] === 6).map((data) => data[4]);
   const midiIn = (bytes) => evaluate(`window.midiInput.onmidimessage({ data: new Uint8Array(${JSON.stringify(bytes)}) })`);
-  const outputList = () => evaluate(`(() => { const list = document.querySelector('select.au-time-code'); return { hidden: list.hidden, names: [...list.options].map((option) => option.textContent) }; })()`);
+  const outputList = () => evaluate(`(() => { const list = document.querySelector('.au-midi-output'); return { hidden: list.hidden, names: [...list.options].map((option) => option.textContent) }; })()`);
   const timeShown = () => evaluate(`(() => { const screen = document.querySelector('[data-part="time"]'); return !screen.hidden && screen.offsetWidth > 0 && /^\\d\\d[:;]/.test(screen.textContent.trim()); })()`);
   assert.equal((await outputList()).hidden, true);
   await press('.au-transport', 'MMC');
@@ -522,7 +522,7 @@ try {
   await sleep(300);
   await press('.au-transport', 'STOP');
   assert.deepEqual(await midiSent(), [], 'nothing is sent before an output is picked');
-  await evaluate(`(() => { const list = document.querySelector('select.au-time-code'); list.value = 'test-output'; list.dispatchEvent(new Event('change')); })()`);
+  await evaluate(`(() => { const list = document.querySelector('.au-midi-output'); list.value = 'test-output'; list.dispatchEvent(new Event('change')); })()`);
   await typeInto('.au-locate-field', '00:01:10:00');
   await press('.au-transport', 'RUN');
   await sleep(300);

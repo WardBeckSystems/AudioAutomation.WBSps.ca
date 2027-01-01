@@ -66,7 +66,7 @@ function mount(host: HTMLElement, context: Context): () => void {
       <select class="au-screen au-notes-feed" aria-label="Audio that the note finder hears" title="The audio that the note finder hears" hidden></select>
       ${key('time-code', 'MTC OUT', 'Send MIDI Time Code from this clock, so that other machines follow it')}
       ${key('machine-control', 'MMC', 'MIDI Machine Control: stop, play, record and locate go to the picked MIDI output, and are obeyed from every MIDI input')}
-      <select class="au-screen au-time-code" aria-label="MIDI output for the time code" hidden></select>
+      <select class="au-screen au-midi-output" aria-label="MIDI output for the time code and the machine control" hidden></select>
       ${key('full-screen', 'FULL SCREEN', 'The editor over the whole screen; press again, or Escape, to leave')}
     </div>
     <div class="au-row au-sources"></div>`;
@@ -275,9 +275,10 @@ function mount(host: HTMLElement, context: Context): () => void {
   feeds.addEventListener('change', () => void setNoteFeed(feeds.value).then((heard) => { if (noteListening() || heard) heardNotes(heard); }));
 
   /* The MTC OUT and MMC keys ask the browser for a MIDI (Musical Instrument Digital Interface) connection, then the
-     list picks the output for both. No output is picked by itself. MTC OUT sends the time code (mtc.ts). MMC (MIDI
+     list picks the output for both. No output is picked by itself. The list has a class of its own: with the class of
+     the time screen it was taken for that screen, and painted over as one. MTC OUT sends the time code (mtc.ts). MMC (MIDI
      Machine Control, mmc.ts) sends stop, play, record and locate to that output and obeys them from every MIDI input. */
-  const outputs = host.querySelector<HTMLSelectElement>('select.au-time-code')!;
+  const outputs = host.querySelector<HTMLSelectElement>('.au-midi-output')!;
   let midi: MIDIAccess | undefined;
   let stopTimeCode: (() => void) | undefined;
   let timeCodeOn = false;
