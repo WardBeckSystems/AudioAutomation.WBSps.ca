@@ -19,7 +19,7 @@ import { faderPosition, midiEventOf, NOTE_PORT, OTHER_PORT } from './midi-map.ts
 export type ExportKind = 'edl' | 'csv' | 'otio' | 'midi' | 'text';
 export interface ExportedFile { name: string; type: string; data: string | Uint8Array<ArrayBuffer> }
 
-const DEVICES: readonly Device[] = ['console', 'routing', 'intercom', 'turret', 'keys', 'processing', 'notes', 'system'];
+const DEVICES: readonly Device[] = ['console', 'routing', 'intercom', 'turret', 'keys', 'processing', 'notes', 'lab', 'system'];
 const KINDS: readonly ControlKind[] = ['level', 'switch', 'choice', 'note'];
 /** Seconds that TAI (International Atomic Time) is ahead of UTC (Coordinated Universal Time). */
 const ATOMIC_OFFSET = 37;
@@ -404,14 +404,14 @@ export function toMidi(given: TakeFile): Uint8Array<ArrayBuffer> {
 export function toText(given: TakeFile): string {
   const take = foldedTake(given);
   const plain = (text: string): string => text.replace(/[\u0000-\u001f\u007f]+/g, ' ');
-  const show = (value: Value): string =>
-    typeof value === 'boolean' ? (value ? 'ON' : 'OFF') : typeof value === 'number' ? String(Math.round(value * 100) / 100) : plain(value ?? '-');
+  const show = (value: Value, device?: Device): string =>
+    typeof value === 'boolean' ? (value ? 'ON' : 'OFF') : typeof value === 'number' && device === 'lab' ? String(Number(value.toPrecision(6))) : typeof value === 'number' ? String(Math.round(value * 100) / 100) : plain(value ?? '-');
   const lines = [`TITLE: ${plain(take.title)}`, `PROJECT: ${plain(take.project)}`, `COMMENT: ${plain(take.comment)}`, `FRAME RATE: ${take.frameRate}`, ''];
   const body: { time: number; line: string }[] = rows(take).map(({ track, event }) => ({
     time: event.time,
     line: [
       String(event.number).padStart(6, '0'), timeCode(event.time, take.frameRate, startOfPass(take, event.pass)), plain(track.address.id).padEnd(8),
-      plain(track.address.control).toUpperCase().padEnd(10), `${show(event.was)} > ${show(event.value)} ${plain(track.unit ?? '')}${track.kind === 'level' && event.over ? ` OVER ${show(event.over)} s` : ''}`.trim(),
+      plain(track.address.control).toUpperCase().padEnd(10), `${show(event.was, track.address.device)} > ${show(event.value, track.address.device)} ${plain(track.unit ?? '')}${track.kind === 'level' && event.over ? ` OVER ${show(event.over)} s` : ''}`.trim(),
       track.label ? `"${plain(track.label)}"` : ''
     ].join('  ').trimEnd()
   }));

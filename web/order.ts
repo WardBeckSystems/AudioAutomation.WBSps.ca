@@ -9,7 +9,7 @@ export type Family = 'fader' | 'key' | 'pan' | 'eq' | 'dynamics' | 'send' | 'not
 
 /** Inside one channel: the fader first, then its buttons, then the rest. */
 const FAMILIES: readonly Family[] = ['fader', 'key', 'pan', 'eq', 'dynamics', 'send', 'other', 'note'];
-const DEVICES = ['console', 'turret', 'keys', 'intercom', 'routing', 'notes', 'system'];
+const DEVICES = ['console', 'turret', 'keys', 'intercom', 'routing', 'notes', 'lab', 'system'];
 /** Channels, then sub-groups, then auxiliary masters, then group masters. */
 const IDENTIFIERS = ['CH', 'GRP', 'AUX', 'GCA'];
 

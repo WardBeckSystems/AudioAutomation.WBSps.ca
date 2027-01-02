@@ -57,9 +57,11 @@ export function parseTime(text: string, frameRate: number, zeroTimeCode = '00:00
   return typed >= zero ? typed - zero : typed;
 }
 
-export function formatValue(value: Value, kind: ControlKind): string {
+/** A value as a person reads it. One of an instrument keeps its small digits: a microvolt is not nothing. */
+export function formatValue(value: Value, kind: ControlKind, device?: Device): string {
   if (value === null) return '—';
   if (typeof value === 'boolean') return value ? 'ON' : 'OFF';
+  if (typeof value === 'number' && device === 'lab') return String(Number(value.toPrecision(6)));
   if (typeof value === 'number') return kind === 'level' ? String(Math.round(value * 100) / 100) : String(value);
   return value;
 }
@@ -144,7 +146,7 @@ export function deleteLines(tracks: Track[], chosen: ReadonlySet<string>): void 
 
 const BASE_ROW_HEIGHT = 18;
 const COLUMNS = ['number', 'time', 'day', 'name', 'control', 'value', 'label', 'from', 'pass'] as const;
-const DEVICES: readonly Device[] = ['console', 'routing', 'intercom', 'turret', 'keys', 'processing', 'notes', 'system'];
+const DEVICES: readonly Device[] = ['console', 'routing', 'intercom', 'turret', 'keys', 'processing', 'notes', 'lab', 'system'];
 
 /** Hours:minutes:seconds of the day (UTC (Coordinated Universal Time)) when the event's pass was there; '' when the
  *  take has no time of day. It is what the audio files of SPROCKETS are stamped with. */
@@ -158,7 +160,7 @@ function cellsOf(line: Line, timeCode: string, day: string): string[] {
   const unit = track.unit ? ` ${track.unit}` : '';
   return [
     String(event.number).padStart(6, '0'), timeCode, day, track.address.id, track.address.control,
-    `${formatValue(event.was, track.kind)} > ${formatValue(event.value, track.kind)}${unit}`,
+    `${formatValue(event.was, track.kind, track.address.device)} > ${formatValue(event.value, track.kind, track.address.device)}${unit}`,
     track.label, event.from, isPreset(track, event) ? 'PRESET' : String(event.pass)
   ];
 }
@@ -304,7 +306,7 @@ function mount(host: HTMLElement, context: Context): () => void {
     const line = anchorLine();
     timeTyped = valueTyped = false;
     timeField.value = line ? clock.timeCode(line.event.time) : '';
-    valueField.value = line ? formatValue(line.event.value, line.track.kind) : '';
+    valueField.value = line ? formatValue(line.event.value, line.track.kind, line.track.address.device) : '';
     timeField.removeAttribute('aria-invalid');
     valueField.removeAttribute('aria-invalid');
   }
@@ -454,7 +456,7 @@ function mount(host: HTMLElement, context: Context): () => void {
     if (!track || typed === null) return;
     const time = typed ?? clock.time;
     const held = store.valueAt(trackOf, time) ?? track.events[0]?.value ?? null;
-    const text = valueTyped ? valueField.value : formatValue(held, track.kind);
+    const text = valueTyped ? valueField.value : formatValue(held, track.kind, track.address.device);
     if (parseValue(text, track) === undefined) {
       valueField.setAttribute('aria-invalid', 'true');
       return;

@@ -212,7 +212,7 @@
       "purpose": "The M5223 shows all tracks of the take over time. Use it to find a move, to correct it with the mouse, and to select what the other modules act on.",
       "works": "Each control that moved has one row, in the order of the channels. A level is a line, and a key is a bar. The playhead shows the time now. What you select here is also selected in the EDIT and AUTOMATION modules.",
       "controls": [
-        {"name": "Device keys", "does": "Show the tracks of ALL devices or of one device only.", "match": [".au-timeline-devices", "Tracks of every device"]},
+        {"name": "Device keys", "does": "Show the tracks of ALL devices or of one device only. LAB has the instruments of the LAB TEST BENCH: what they measure, their settings, and the keys pushed on their panels.", "match": [".au-timeline-devices", "Tracks of every device"]},
         {"name": "FIND", "does": "Shows only the tracks with your words in the name.", "match": [".au-timeline-find", "Show only the tracks whose"]},
         {"name": "SELECT", "does": "Lets you drag over the rows to select, and drag a point to move it.", "match": ["Drag across the lanes"]},
         {"name": "DRAW", "does": "Lets you draw a level or paint a key with the mouse.", "match": ["Drag along a lane"]},
@@ -276,7 +276,7 @@
         {"name": "◀ and ▶", "does": "Go to the line before and to the next line.", "match": ["[title='Previous line'], [title='Next line']", "Previous line"]},
         {"name": "FOLLOW", "does": "Keeps the line at the playhead on the screen.", "match": ["Keep the line at the playhead"]},
         {"name": "Counter", "does": "Shows how many lines are listed.", "match": [".au-edl-count"]},
-        {"name": "Device keys", "does": "Show ALL events or those of the devices that you push.", "match": [".au-edl-devices"]},
+        {"name": "Device keys", "does": "Show ALL events or those of the devices that you push. LAB has the instruments of the LAB TEST BENCH. A reading is recorded while the time runs, but it starts no recording and is not played back.", "match": [".au-edl-devices"]},
         {"name": "List", "does": "Shows the events. Control adds a line to the selection, and Shift takes all lines between.", "match": [".au-edl-list"]},
         {"name": "TIME", "does": "Takes the new time of the selected lines. With more lines, the others keep their distance.", "match": [".au-edl-input-time"]},
         {"name": "VALUE", "does": "Takes the new value.", "match": [".au-edl-input-value"]},

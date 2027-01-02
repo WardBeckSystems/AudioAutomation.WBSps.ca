@@ -6,7 +6,7 @@
  */
 import type { ReviewNotes } from './review-notes';
 
-export type Device = 'console' | 'routing' | 'intercom' | 'turret' | 'keys' | 'processing' | 'notes' | 'system';
+export type Device = 'console' | 'routing' | 'intercom' | 'turret' | 'keys' | 'processing' | 'notes' | 'lab' | 'system';
 export type Value = number | boolean | string | null;
 export type ControlKind = 'level' | 'switch' | 'choice' | 'note';
 
@@ -25,7 +25,7 @@ export interface Change {
   unit?: string;
   minimum?: number;
   maximum?: number;
-  /** Who did it: 'tap', 'page', 'playback', 'note-finder', 'editor'. */
+  /** Who did it: 'tap', 'page', 'playback', 'note-finder', 'editor', 'lab'. */
   from: string;
   /** A talk or microphone key: playback shows it and sends it only when armed. */
   momentary?: boolean;
@@ -33,6 +33,8 @@ export interface Change {
   over?: number;
   /** Seconds between the thing itself and this report of it; the recorder stamps it that much earlier. */
   delay?: number;
+  /** An instrument measured it: it is recorded while the take runs, starts no take, and is never played back. */
+  isReading?: boolean;
 }
 
 export interface AutomationEvent {

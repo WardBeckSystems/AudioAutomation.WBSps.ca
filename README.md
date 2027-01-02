@@ -264,7 +264,7 @@ Each control that moved has one row, in the order of the channels. A level is a 
 
 | No. | Control | What it does |
 |---|---|---|
-| 1 | **Device keys** | Show the tracks of ALL devices or of one device only. |
+| 1 | **Device keys** | Show the tracks of ALL devices or of one device only. LAB has the instruments of the LAB TEST BENCH: what they measure, their settings, and the keys pushed on their panels. |
 | 2 | **FIND** | Shows only the tracks with your words in the name. |
 | 3 | **SELECT** | Lets you drag over the rows to select, and drag a point to move it. |
 | 4 | **DRAW** | Lets you draw a level or paint a key with the mouse. |
@@ -333,7 +333,7 @@ The lines are in the order of time. Each line has its number, the timecode, the 
 | 3 | **◀ and ▶** | Go to the line before and to the next line. |
 | 4 | **FOLLOW** | Keeps the line at the playhead on the screen. |
 | 5 | **Counter** | Shows how many lines are listed. |
-| 6 | **Device keys** | Show ALL events or those of the devices that you push. |
+| 6 | **Device keys** | Show ALL events or those of the devices that you push. LAB has the instruments of the LAB TEST BENCH. A reading is recorded while the time runs, but it starts no recording and is not played back. |
 | 7 | **List** | Shows the events. Control adds a line to the selection, and Shift takes all lines between. |
 | 8 | **TIME** | Takes the new time of the selected lines. With more lines, the others keep their distance. |
 | 9 | **VALUE** | Takes the new value. |

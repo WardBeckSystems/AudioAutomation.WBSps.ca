@@ -460,6 +460,11 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
         sent.set(key, echoes.slice(echo + 1));
         return;
       }
+      /* An instrument measures all the time: that starts no take. */
+      if (change.isReading && !clock.running) {
+        known.set(key, change.value);
+        return;
+      }
       const previous = known.get(key) ?? change.was;
       if (known.has(key) && known.get(key) === change.value) return;
       sent.delete(key);
@@ -469,7 +474,7 @@ export function createPlayer(store: Store, clock: Clock, sources: readonly Sourc
 
       // The thing itself may have happened before this report of it.
       const time = Math.max(0, clock.time - (change.delay ?? 0));
-      if (change.kind === 'note' || change.from === 'note-finder') {
+      if (change.kind === 'note' || change.from === 'note-finder' || change.isReading) {
         known.set(key, change.value);
         if (inPass && recording && mode(key) !== 'off') store.record(change, time);
         return;
